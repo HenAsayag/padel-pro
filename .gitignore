@@ -1,0 +1,32 @@
+# Unity caches and output
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]serSettings/
+/[Mm]emoryCaptures/
+/Build/
+/Build-Android/
+*.apk
+*.aab
+*.csproj
+*.sln
+*.slnx
+.vs/
+.vscode/
+.idea/
+# signing keys and secrets
+*.keystore
+*.jks
+.env
+# never publish photos of people
+*.heic
+/photos/
+# player likenesses stay on this computer (models, and the copies Unity extracts from them)
+/Assets/Models/player*
+/Assets/Textures/P[1-4]_*
+/Assets/Meshes/P[1-4]_*
+/Assets/Meshes/Player*
+/Assets/Materials/P[1-4]_*
+/Assets/Prefabs/Player*
+/Screenshots/

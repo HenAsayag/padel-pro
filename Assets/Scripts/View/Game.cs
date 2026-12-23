@@ -1,0 +1,278 @@
+using System;
+using System.IO;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace Padel
+{
+    /// <summary>Scene entry point: reads input, ticks the match and updates characters, ball, camera and HUD.</summary>
+    public partial class Game : MonoBehaviour
+    {
+        public GameObject[] characterPrefabs; public Transform ball; public Camera cam; public Material markerMaterial; public Crowd crowd; public Venue venue;
+        MatchSim sim; readonly CharacterView[] views = new CharacterView[4]; Hud hud; Sfx sfx; Athlete me; Transform landing, spot; TrailRenderer trail; Material landMat, spotMat;
+        bool demo, paused; Replay replay; float hold; Camera closeUp; CharacterView star; float starTime; float shakeLeft, shakeSize; Vector3 camPos, camLook; Fx fx;
+        bool padUsed; static readonly string PadControls = "מוט שמאלי: תנועה, ובזמן טעינה כיוון   |   החזיקו A ושחררו בירוק   |   LT ספרינט   |   Y לוב, B הנחתה, X בנדחה, RT בחאדה   |   חצים למעלה/למטה: שותף לרשת/אחורה";
+        static readonly string Controls = "תנועה WASD, ספרינט Shift   |   החזיקו רווח ושחררו בירוק   |   כיוון: חצים   |   L לוב, I הנחתה, B בנדחה, N בחאדה   |   שותף: E לרשת, Q אחורה   |   Esc השהיה";
+        MatchSim saved; TouchPad touch; Transform aim, target; Material aimMat, targetMat; int[] who = { 0, 1, 2, 3 }; bool swapDue, busy;
+        static readonly (string name, int fps, int height)[] Quality = { ("חסכוני, 30 / 540p", 30, 540), ("מאוזן, 60 / 900p", 60, 900), ("גבוה, 60 / 1080p", 60, 1080) };
+
+        void Start()
+        {
+            var args = Environment.GetCommandLineArgs(); int shots = Array.IndexOf(args, "-padelShots"); Profile.Frozen = shots >= 0; SetQuality(Profile.Quality); if (Application.isMobilePlatform) Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            hud = new GameObject("HUD").AddComponent<Hud>(); sfx = new GameObject("Sound").AddComponent<Sfx>(); menu = new GameObject("Menu").AddComponent<Menu>(); menu.Sound = sfx.Click; fx = new GameObject("Effects").AddComponent<Fx>(); fx.Build(venue.parts.fx);
+            touch = hud.gameObject.AddComponent<TouchPad>(); touch.Build(hud.Canvas, Ui.Bold);
+            aim = Marker("Aim", .30f, out aimMat); landing = Marker("Landing", .22f, out landMat); spot = Marker("Contact spot", .42f, out spotMat); target = Marker("Target", 1.3f, out targetMat); foreach (var q in new[] { .45f, .9f }) { var inner = Marker("Ring", q, out var im); im.color = new Color(1, .75f, .2f, .9f); inner.SetParent(target, false); inner.localRotation = Quaternion.identity; inner.gameObject.SetActive(true); } targetMat.color = new Color(1, .45f, .2f, .95f);
+            trail = ball.gameObject.AddComponent<TrailRenderer>(); trail.time = .20f; trail.startWidth = .06f; trail.endWidth = 0; trail.material = new Material(markerMaterial) { color = new Color(.9f, 1f, .3f, .35f) }; trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            closeUp = new GameObject("Close-up").AddComponent<Camera>(); closeUp.CopyFrom(cam); closeUp.depth = cam.depth + 1; closeUp.farClipPlane = 60; closeUp.fieldOfView = 24; closeUp.rect = new Rect(.0175f, .56f, .19f, .34f); closeUp.enabled = true;   // drawn once at start so its first real use does not stutter
+            fill = new GameObject("Portrait light").AddComponent<Light>(); fill.type = LightType.Point; fill.range = 7; fill.color = new Color(1, .95f, .88f); fill.enabled = false;
+            ballRender = ball.GetComponentInChildren<Renderer>(); ballSize = ball.localScale; flashLight = new GameObject("Hit flash").AddComponent<Light>(); flashLight.type = LightType.Point; flashLight.range = 2.2f; flashLight.color = new Color(1, .97f, .75f); flashLight.enabled = false;
+            replay = new Replay(); StartCoroutine(Boot(shots >= 0 && shots + 1 < args.Length ? args[shots + 1] : null));
+        }
+        void Hints() => hud.Hint(touch.On || Application.isMobilePlatform || !Profile.Hints || demo ? "" : padUsed ? PadControls : Controls);
+
+        /// <summary>Frame rate and rendering height. The interface always stays at full resolution.</summary>
+        void SetQuality(int q)
+        {
+            int quality = Mathf.Clamp(q, 0, 2); QualitySettings.vSyncCount = 0; Application.targetFrameRate = Quality[quality].fps;
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset u) { u.renderScale = Mathf.Clamp(Quality[quality].height / (float)Mathf.Max(1, Screen.height), .35f, 1); u.msaaSampleCount = quality == 0 ? 2 : 4; }
+        }
+
+        void Pause(bool on)
+        {
+            if (paused == on || busy) return; paused = on; hud.Veil(on); if (on) PausePage(); else menu.Close(); sfx.Music(on || sim.Drill != Drill.None ? 2 : 0); venue.Focus(0); shakeLeft = 0; cam.transform.position = camPos; heldA = heldB = null; for (int i = 0; i < 2; i++) sim.Feed(i, new PlayerInput { Cancel = true }); AudioListener.pause = on;
+        }
+
+        // Practice runs in its own match object; the real one waits untouched and is simply used again afterwards.
+        void StartDrill(Drill d)
+        {
+            Pause(false); if (sim.Drill == Drill.None) saved = demo ? null : sim; var o = sim; var s = new MatchSim(0, Environment.TickCount, true, d) { Difficulty = o.Difficulty, TimingHelp = Help[Profile.Level] };
+            for (int k = 0; k < 9; k++) { s.ContactOffset[k] = o.ContactOffset[k]; s.ShoulderOffset[k] = o.ShoulderOffset[k]; }
+            demo = false; menu.Close(); mode = Mode.Play; hud.ShowPlay(true); Use(s); Hook(s); targetScore = 0; Hints(); sfx.Music(2); Card(); if (lesson < 0) hud.Say(Hud.DrillNames[(int)d], Say(DrillHelp[(int)d]), 3);
+        }
+        static readonly float[] Help = { 1.3f, 1.1f, 1f };
+        static readonly string[] DrillHelp = { "", "החזיקו {smash} ושחררו כשהכדור יורד", "החזיקו {bandeja} ושחררו בירוק", "חכו לכדור שחוזר מהזכוכית, ואז {bajada}", "טעינה מלאה עם {smash}, כיוון באלכסון למטה והחוצה", "החזיקו {hit} ושחררו כשהמד ירוק", "כוונו עם {aim} אל העיגול, 20 כדורים" };
+        void EndDrill() { Pause(false); lesson = -1; if (saved == null) { ToMenu(); return; } Use(saved); saved = null; sfx.Music(0); hud.Say("חזרה למשחק", "", 1.5f); }
+        void Use(MatchSim s) { sim = s; me = s.Players[0]; tips = 0; replay.Clear(); hold = 0; star = null; starTime = 0; trail.Clear(); pointAge = 0; swapDue = false; camPos = CamGoal(out camLook); }
+
+        void Build(bool auto, float skill, bool cup = false)
+        {
+            demo = auto; int sets = Profile.Length == 2 && !cup ? 2 : 1; bool quick = auto || cup || Profile.Length == 0; sim = new MatchSim(auto ? -1 : 0, Environment.TickCount, quick, Drill.None, sets) { Difficulty = skill, TimingHelp = Help[Profile.Level] };
+            me = auto ? null : sim.Players[0]; who = Lineup(); hud.Who = who; hud.Teams(who, faces); swapDue = false; pointAge = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                if (views[i]) Destroy(views[i].gameObject);
+                views[i] = Instantiate(characterPrefabs[who[i]]).GetComponent<CharacterView>(); views[i].name = "Player " + (who[i] + 1); views[i].Dress(who[i], Profile.Kit(who[i]), venue);
+            }
+            replay.Clear(); hold = 0;
+            for (int k = 1; k <= 8; k++) { Vector3 v = Vector3.zero, w = v; foreach (var c in views) { v += c.SampleContact((Swing)k, out var sh); w += sh; } sim.ContactOffset[k] = v / 4; sim.ShoulderOffset[k] = w / 4; }
+            for (int i = 0; i < 4; i++) views[i].OnStep += (p, v) => sfx.Step(p, v);
+            Hook(sim); camPos = CamGoal(out camLook); star = null; starTime = 0;
+        }
+
+        void Hook(MatchSim sim)
+        {
+            sim.OnHit += (p, s) =>
+            {
+                // split step: opponents hop as the ball is struck
+                for (int i = 0; i < 4; i++) { var o = sim.Players[i]; if (o.Team != p.Team && o.Swing == Swing.None && new Vector2(o.Velocity.x, o.Velocity.z).magnitude < 2f) views[i].Play(Gesture.Split); }
+                if (demo || sim.Drill != Drill.None) return; if (s == Shot.Save) { hud.Chip("הצלה מחוץ למגרש!"); crowd.React(.4f); sfx.React(.5f); } else if (s == Shot.Kick) hud.Chip($"קיק סמאש {Mathf.RoundToInt(sim.LastKmh)} קמ״ש"); else if (s == Shot.Bajada) hud.Chip("בחאדה"); else if (s == Shot.Smash) { hud.Chip($"סמאש {Mathf.RoundToInt(sim.LastKmh)} קמ״ש"); sfx.React(.15f); } else if (s == Shot.OwnGlass) hud.Chip("דרך הקיר האחורי"); else if (s == Shot.Bandeja) hud.Chip("בנדחה");
+                if (sim.RallyHits == 14 || sim.RallyHits == 22) { crowd.React(.25f); sfx.React(.35f); }
+            };
+            sim.OnLet += () => { if (!demo) hud.Say("נט", "הסרב חוזר", 1.4f); };
+            sim.OnHit += (p, s) => { bool big = s == Shot.Smash || s == Shot.Kick; sfx.Hit(sim.Ball.Pos, big); fx.Hit(sim.Ball.Pos, sim.Ball.Vel, big); if (big && mode == Mode.Play) { shakeLeft = .16f; shakeSize = Mathf.InverseLerp(60, 140, sim.LastKmh) * .10f + .03f; } trail.Clear(); flash = .09f; };
+            sim.OnContact += (e, p, v) => { sfx.Contact(e, p, v); if (e == BallEvent.Floor) fx.Bounce(p, v, venue.Dust); else if (e == BallEvent.Glass && v > 4) fx.Glass(p, v); };
+            sim.OnFault += () => { if (!demo) hud.Say("סרב פסול", "סרב שני", 1.4f); };
+            sim.OnPoint += OnPoint;
+            sim.OnMiss += (p, m) => { if (p == me) hud.Missed(m); };
+            sim.OnDrill += Drilled;
+        }
+
+        void OnPoint(int team, PointReason r, bool game)
+        {
+            React(team, r, game); bool big = r == PointReason.OverBack || r == PointReason.OverSide || sim.LastShot == Shot.Smash && r == PointReason.DoubleBounce || sim.RallyHits >= 14 || game;
+            pointWon = team; float power = big ? .95f : sim.RallyHits > 6 ? .55f : .3f; crowd.React(power); sfx.React(power);
+            if (demo) return; hold = 0; swapDue = sim.Score.ChangeEnds; if (Profile.Replays && sim.Score.Winner < 0 && (r == PointReason.OverBack || r == PointReason.OverSide || game && r == PointReason.DoubleBounce)) hold = .8f;
+            for (int i = 0; i < 4; i++) if (sim.Players[i].Team == team && (sim.Players[i].Human || !star || UnityEngine.Random.value < .5f)) star = views[i];
+            starTime = 1.5f; met = false; gameOver = game;
+            bool won = team == me.Team; sfx.Point(won);
+            string why = r == PointReason.OverBack ? "פור קואטרו! הכדור יצא מעל הקיר האחורי" : r == PointReason.OverSide ? "פור טרס! הכדור יצא מעל הדופן" : r == PointReason.IntoNet ? "הכדור ברשת" : r == PointReason.DoubleBounce ? "הכדור לא הוחזר" : r == PointReason.DoubleFault ? "סרב כפול פסול" : r == PointReason.WallFirst ? "פגיעה בקיר לפני הרצפה" : "הכדור בחוץ";
+            if (sim.Score.Winner >= 0) { hud.Say(won ? "ניצחתם במשחק!" : "היריבים ניצחו", why, 3.2f, won); sfx.Music(0); sfx.Sting(won ? 1 : 2); if (won) fx.Confetti(new Vector3(0, 1.5f, -4), 3); }
+            else { bool set = game && sim.Score.Games[0] + sim.Score.Games[1] == 0; hud.Say(set ? (won ? "הסט שלנו" : "הסט ליריבים") : game ? (won ? "משחקון שלנו" : "משחקון ליריבים") : won ? "נקודה שלנו" : "נקודה ליריבים", sim.Score.GoldenPoint ? "נקודת זהב" : why, game ? 1.5f : 1.1f, won, true); }
+        }
+
+        /// <summary>Small, everyday reactions that fit what just happened. They play on the upper body, so nobody has to wait for them.</summary>
+        void React(int team, PointReason r, bool game)
+        {
+            var hit = sim.LastHitter; bool error = hit != null && hit.Team != team; float R() => UnityEngine.Random.value;
+            for (int i = 0; i < 4; i++)
+            {
+                bool up = sim.Players[i].Team == team, mine = hit != null && hit.Index == i; Gesture g;
+                if (up) g = mine ? (sim.RallyHits >= 8 || game || R() < .5f ? Gesture.Pump : Gesture.Nod) : !error ? (R() < .6f ? Gesture.Clap : Gesture.Nod) : R() < .5f ? Gesture.Nod : Gesture.None;
+                else if (error) g = mine ? (R() < .4f ? Gesture.Strings : R() < .5f ? Gesture.Hips : Gesture.Sorry) : R() < .7f ? Gesture.Nod : Gesture.None;
+                else g = R() < .35f ? Gesture.Wipe : R() < .5f ? Gesture.Hips : R() < .5f ? Gesture.Strings : Gesture.None;
+                views[i].Play(g, views[i ^ 1], UnityEngine.Random.value * .18f);
+            }
+        }
+        /// <summary>After a game the partners walk to each other and touch rackets.</summary>
+        void Meet()
+        {
+            if (!gameOver || met || sim.Phase != Phase.PointOver || pointAge < .35f) return;
+            for (int i = 0; i < 4; i += 2) if (Vector3.Distance(sim.Players[i].Pos, sim.Players[i + 1].Pos) < 2.0f && !tapped[i / 2]) { tapped[i / 2] = true; views[i].Play(Gesture.Tap, views[i + 1], 0); views[i + 1].Play(Gesture.Tap, views[i], 0); }
+        }
+        bool gameOver, met; readonly bool[] tapped = new bool[2]; float Rate => demo || sim.Drill != Drill.None ? 1 : Profile.Speeds[Profile.Speed];
+
+        void Update()
+        {
+            ReadInput(); if (paused || busy || mode == Mode.Intro || !ready) return;
+            if (replay.Playing) return;
+            LessonWalk(); if (me != null) me.AutoRun = Profile.AutoRun; if (sim.Phase != Phase.PointOver) tapped[0] = tapped[1] = false; Meet(); sim.Tick(Time.deltaTime * Rate); if (!demo) replay.Record(sim, HeldBall());
+            if (hold > 0 && (hold -= Time.deltaTime) <= 0 && !demo) { foreach (var v in views) v.Play(Gesture.None); replay.Begin(); if (replay.Playing) sfx.Wipe(); hud.Say("", "", 0); starTime = 0; }
+            if (demo && sim.Phase == Phase.MatchOver) Build(true, .6f);
+            else if (mode == Mode.Play && sim.Phase == Phase.MatchOver) StartCoroutine(Through(Results));
+            else if (swapDue && hold <= 0 && (pointAge > .9f || sim.Phase == Phase.PreServe)) { swapDue = false; StartCoroutine(Through(() => { venue.Turn(!venue.Turned); hud.Say("החלפת צדדים", "", 1.6f); camPos = CamGoal(out camLook); trail.Clear(); })); }
+        }
+
+        // ---- input: every source ends in one PlayerInput per person, given to the match exactly once per frame
+        ButtonControl heldA, heldB; bool rightA, rightB, padSeen;
+        static void Button(ButtonControl b, Ask ask, ref ButtonControl held, ref PlayerInput q) { if (held == null && b.wasPressedThisFrame) { held = b; q.Press = true; q.Ask = ask; } }
+        static void Buttons(Gamepad g, ref ButtonControl held, ref PlayerInput q)
+        {
+            Button(g.buttonSouth, Ask.Any, ref held, ref q); Button(g.buttonNorth, Ask.Lob, ref held, ref q); Button(g.buttonEast, Ask.Smash, ref held, ref q); Button(g.buttonWest, Ask.Bandeja, ref held, ref q);
+            Button(g.leftShoulder, Ask.Backhand, ref held, ref q); Button(g.rightShoulder, Ask.Forehand, ref held, ref q); Button(g.rightTrigger, Ask.Bajada, ref held, ref q); q.ResetAim |= g.leftStickButton.wasPressedThisFrame;
+        }
+        /// <summary>The left stick runs until a shot is loaded, then it aims until contact. A right stick takes the aim over and frees the left one.</summary>
+        static void Sticks(Athlete p, Vector2 left, Vector2 right, bool pressed, ref bool rightUsed, ref PlayerInput q)
+        {
+            bool loading = pressed || p.Armed || p.Swing != Swing.None && !p.SwingHit; if (!loading || pressed) rightUsed = false; if (right.magnitude > .25f) rightUsed = true;
+            if (right.magnitude > .25f) { q.Aim = right; q.Steer = true; q.Move += left; } else if (loading && !rightUsed) { if (left.magnitude > .25f) { q.Aim = left; q.Steer = true; } } else q.Move += left;
+        }
+
+        void ReadInput()
+        {
+            var k = Keyboard.current; var pads = Gamepad.all; var g = pads.Count > 0 ? pads[0] : null; var a = new PlayerInput(); bool start = false, esc = false;
+            bool playing = mode == Mode.Play && !paused && !demo; bool tap = Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame; if (tap) wantTouch = true; else if (k != null && k.anyKey.wasPressedThisFrame && !Application.isMobilePlatform) wantTouch = false;
+            bool was = touch.On; touch.Show(playing && (wantTouch || Application.isMobilePlatform)); if (touch.On != was) { hud.ChipOffset(touch.On ? 150 : 28); Hints(); } touch.Read(); int nx = 0, ny = 0; bool ok = false;
+            if (k != null) { start = k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame; esc = k.escapeKey.wasPressedThisFrame; ok = start || k.spaceKey.wasPressedThisFrame; nx = (k.rightArrowKey.isPressed ? 1 : 0) - (k.leftArrowKey.isPressed ? 1 : 0); ny = (k.upArrowKey.isPressed ? 1 : 0) - (k.downArrowKey.isPressed ? 1 : 0); }
+            if (g != null) { var st = g.leftStick.ReadValue(); nx += (g.dpad.right.isPressed || st.x > .6f ? 1 : 0) - (g.dpad.left.isPressed || st.x < -.6f ? 1 : 0); ny += (g.dpad.up.isPressed || st.y > .6f ? 1 : 0) - (g.dpad.down.isPressed || st.y < -.6f ? 1 : 0); start |= g.startButton.wasPressedThisFrame; ok |= g.buttonSouth.wasPressedThisFrame; if (menu.IsOpen) esc |= g.buttonEast.wasPressedThisFrame || paused && g.startButton.wasPressedThisFrame; }
+            bool pad = padUsed; if (k != null && k.anyKey.wasPressedThisFrame) pad = false; else if (g != null && (g.leftStick.ReadValue().magnitude > .5f || g.buttonSouth.wasPressedThisFrame || g.startButton.wasPressedThisFrame || g.dpad.IsActuated())) pad = true; if (pad != padUsed) { padUsed = pad; if (mode == Mode.Play) { Hints(); Card(); } }
+            if (!ready || busy) return;
+            if (menu.IsOpen) { menu.Drive(Math.Sign(nx), Math.Sign(ny), ok, esc, Time.unscaledDeltaTime); return; }
+            if (mode == Mode.Intro) { if (introAge > .5f && (ok || esc || tap || Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)) introAge = IntroTime; return; }
+            if (mode != Mode.Play) return;
+            if (esc || touch.Pause || g != null && g.startButton.wasPressedThisFrame) { if (replay.Playing) replay.Stop(); Pause(true); return; }
+
+            Vector2 left = Vector2.zero, right = Vector2.zero;
+            if (g != null) { left = g.leftStick.ReadValue(); right = g.rightStick.ReadValue(); Buttons(g, ref heldA, ref a); }
+            if (touch.On) { left += touch.Move; right += touch.Aim; if (touch.Press) { a.Press = true; a.Ask = touch.Ask; } a.Release |= touch.Release; a.Cancel |= touch.Cancel; }
+            if (k != null)
+            {
+                Button(k.spaceKey, Ask.Any, ref heldA, ref a); Button(k.jKey, Ask.Backhand, ref heldA, ref a); Button(k.kKey, Ask.Forehand, ref heldA, ref a); Button(k.lKey, Ask.Lob, ref heldA, ref a); Button(k.iKey, Ask.Smash, ref heldA, ref a); Button(k.bKey, Ask.Bandeja, ref heldA, ref a); Button(k.nKey, Ask.Bajada, ref heldA, ref a); a.ResetAim |= k.cKey.wasPressedThisFrame;
+            }
+            if (heldA != null && !heldA.isPressed) { a.Release = true; heldA = null; }
+            if (replay.Playing) { if (a.Press || start || touch.Tap) replay.Stop(); return; }
+            Sticks(me, left, right, a.Press, ref rightA, ref a);
+            if (k != null)
+            {   // keys: WASD always runs, arrows slide the aim, so a short tap makes a small change
+                Vector2 m = Vector2.zero, t = Vector2.zero; if (k.aKey.isPressed) m.x--; if (k.dKey.isPressed) m.x++; if (k.sKey.isPressed) m.y--; if (k.wKey.isPressed) m.y++; a.Move += m;
+                if (k.leftArrowKey.isPressed) t.x--; if (k.rightArrowKey.isPressed) t.x++; if (k.downArrowKey.isPressed) t.y--; if (k.upArrowKey.isPressed) t.y++;
+                if (t != Vector2.zero) { var at = me.Aim; float s = 6.5f * Time.deltaTime; if (t.x != 0) at.x = Mathf.MoveTowards(at.x, t.x, s); if (t.y != 0) at.y = Mathf.MoveTowards(at.y, t.y, s); a.Aim = at; a.Steer = true; }
+            }
+            a.Sprint = k != null && (k.leftShiftKey.isPressed || k.rightShiftKey.isPressed) || g != null && g.leftTrigger.ReadValue() > .4f || touch.On && touch.Move.magnitude > .97f;
+            int order = k != null && k.eKey.wasPressedThisFrame || g != null && g.dpad.up.wasPressedThisFrame ? 1 : k != null && k.qKey.wasPressedThisFrame || g != null && g.dpad.down.wasPressedThisFrame ? -1 : 0;
+            bool over = sim.Phase == Phase.Rally && sim.Drill == Drill.None && me.Plan.Valid && sim.NetTaken(me.Team); touch.Animate(over, me.Preparing ? me.Charge : 0, Time.deltaTime); if (over && !told && tips < 4) { tips++; hud.Chip(touch.On ? "שניהם ברשת: לוב" : padUsed ? "שניהם ברשת: לוב (Y)" : "שניהם ברשת: לוב (L)"); } told = over;
+            if (order != 0 && sim.Drill == Drill.None) { sim.Order(0, order); hud.Chip(order > 0 ? "השותף עולה לרשת" : "השותף נשאר מאחור"); }
+            a.Move = Vector2.ClampMagnitude(a.Move, 1); sim.Feed(0, a);
+
+            // a second gamepad times and aims the partner, who keeps running alone
+            var mate = sim.Players[1]; var g2 = pads.Count > 1 ? pads[1] : null; if (mate.Human != (g2 != null)) { sim.Feed(1, new PlayerInput { Cancel = true }); mate.Human = mate.AutoMove = g2 != null; heldB = null; }
+            if (g2 != null) { var b = new PlayerInput(); Buttons(g2, ref heldB, ref b); if (heldB != null && !heldB.isPressed) { b.Release = true; heldB = null; } Sticks(mate, g2.leftStick.ReadValue(), g2.rightStick.ReadValue(), b.Press, ref rightB, ref b); b.Move = Vector2.zero; sim.Feed(1, b); }
+        }
+        bool wantTouch, told; int tips;
+
+        void LateUpdate()
+        {
+            if (!ready) return; float dt = Time.deltaTime;
+            crowd.Tick(dt, cam); sfx.Tick(dt, sim.Phase == Phase.Rally, mode != Mode.Play && mode != Mode.Intro);
+            if (replay.Playing) { ShowReplay(dt); return; }
+            if (paused) return; if (mode == Mode.Intro) IntroStep(dt); float body = dt * Rate; flash -= dt; bool calm = sim.Phase == Phase.PreServe || sim.Phase == Phase.PointOver || sim.Phase == Phase.MatchOver;
+            for (int i = 0; i < 4; i++)
+            {
+                var a = sim.Players[i]; bool over = sim.Phase == Phase.PointOver || sim.Phase == Phase.MatchOver; var mate = views[i ^ 1].Head.position;
+                var eyeOn = over ? mate : sim.BallHeld ? (a == sim.Server ? a.ViewPos + views[i].transform.forward * 6 + Vector3.up * .8f : views[sim.Server.Index].Head.position) : sim.BallView; if (sim.Phase == Phase.PreServe && views[i].Busy) eyeOn = mate;
+                views[i].Render(a, sim, body, eyeOn, calm && a.Swing == Swing.None, over ? (a.Team == pointWon ? 1 : -1) : 0); fx.Swish(i, views[i].Racket, a.Swing != Swing.None && Mathf.Abs(a.SwingTime - MatchSim.ContactTime[(int)a.Swing]) < .11f);
+            }
+            ball.position = sim.BallHeld ? HeldBall() : sim.BallView; ballRender.enabled = !(sim.BallHeld && sim.Drill != Drill.None);
+            // the far ball is drawn a little larger; the collision size never changes
+            float away = Vector3.Distance(cam.transform.position, ball.position); ball.localScale = ballSize * (mode != Mode.Play ? 1 : 1 + Mathf.Clamp01((away - 11) / 14) * .95f); flashLight.enabled = flash > 0 && mode == Mode.Play; flashLight.transform.position = ball.position; flashLight.intensity = Mathf.Max(0, flash) * 45;
+            if (!sim.BallHeld) { var v = sim.Ball.Vel; ball.Rotate(Vector3.Cross(Vector3.up, v).normalized, Mathf.Min(v.magnitude * 90, 1200) * dt, Space.World); }
+            trail.emitting = !sim.BallHeld;
+
+            bool live = sim.Phase == Phase.Rally && !demo; var plan = me != null ? me.Plan : default;
+            landing.gameObject.SetActive(live && sim.Landing.z * me.Forward < 0); landing.position = new Vector3(sim.Landing.x, .012f, sim.Landing.z);
+            spot.gameObject.SetActive(live && plan.Valid && me.Swing == Swing.None);
+            bool aiming = me != null && !demo && (me.Armed || sim.Phase == Phase.Rally && me.Swing != Swing.None && !me.SwingHit || sim.Phase == Phase.PreServe && sim.Server == me && sim.Drill == Drill.None); aim.gameObject.SetActive(aiming);
+            if (aiming) { aim.position = new Vector3(me.AimPoint.x, .016f, me.AimPoint.z); aim.Rotate(0, 0, 70 * dt, Space.Self); float p = me.Charge; aimMat.color = p >= MatchSim.SweetLow && p <= MatchSim.SweetHigh ? new Color(.3f, 1f, .45f, .95f) : new Color(1f, .55f, .2f, .9f); aim.localScale = Vector3.one * (1.5f - .5f * p); } if (plan.Valid) spot.position = new Vector3(plan.Stand.x, .014f, plan.Stand.z);
+            spotMat.color = me != null && me.Armed ? new Color(.3f, 1f, .45f, .85f) : new Color(1, 1, 1, .55f); landMat.color = new Color(.92f, 1f, .2f, .8f);
+            bool goalOn = sim.Drill == Drill.Targets && !demo && sim.Phase == Phase.Rally; target.gameObject.SetActive(goalOn); if (goalOn) { target.position = new Vector3(sim.Target.x, .02f, sim.Target.z); target.localScale = Vector3.one * (1 + .04f * Mathf.Sin(Time.time * 6)); }
+
+            if (mode == Mode.Menu || mode == Mode.Results) { Stage(dt); closeUp.enabled = Time.frameCount < 6; target.gameObject.SetActive(false); return; } if (mode == Mode.Intro) return; cam.fieldOfView = view;
+            var goal = CamGoal(out var look); float s = 1 - Mathf.Exp(-3.2f * dt); camPos = Vector3.Lerp(camPos, goal, s); camLook = Vector3.Lerp(camLook, look, s);
+            shakeLeft = Mathf.Max(0, shakeLeft - dt); float shake = Profile.Shake ? shakeSize * Mathf.Pow(shakeLeft / .16f, 1.5f) * 2 : 0; cam.transform.position = camPos + new Vector3(Mathf.PerlinNoise(Time.time * 30, 0) - .5f, Mathf.PerlinNoise(0, Time.time * 30) - .5f, 0) * shake; cam.transform.LookAt(camLook);
+            pointAge = sim.Phase == Phase.PointOver ? pointAge + dt : 0; CloseUp(dt); hud.Quiet(false); hud.Render(sim, me);
+        }
+
+        float pointAge, flash; int pointWon; Renderer ballRender; Light flashLight; Vector3 ballSize;
+
+        // Slow motion from a low camera beside the net.
+        void ShowReplay(float dt)
+        {
+            if (!replay.Step(dt, out var f)) { trail.Clear(); camPos = CamGoal(out camLook); return; }
+            hud.Chip(touch.On ? "הילוך חוזר  (נגיעה לדילוג)" : padUsed ? "הילוך חוזר  (A לדילוג)" : "הילוך חוזר  (רווח לדילוג)"); aim.gameObject.SetActive(false); landing.gameObject.SetActive(false); spot.gameObject.SetActive(false); closeUp.enabled = false; hud.Quiet(true); float slow = dt * replay.Rate;
+            for (int i = 0; i < 4; i++) views[i].Render(f.players[i], sim, slow, f.ball, false, 0);
+            ball.position = f.ball; trail.emitting = true; var hero = f.players[replay.Hero].Pos; float s = Mathf.Sign(hero.x + .01f), fz = replay.Hero < 2 ? 1 : -1;
+            var goal = new Vector3(-s * 3.6f, 1.9f, hero.z * .25f + fz * 1.2f); var at = Vector3.Lerp(hero + Vector3.up * 1.25f, f.ball, .35f);
+            if (replay.Fresh) { camPos = goal; camLook = at; trail.Clear(); } camPos = Vector3.Lerp(camPos, goal, 1 - Mathf.Exp(-1.5f * dt)); camLook = Vector3.Lerp(camLook, at, 1 - Mathf.Exp(-6 * dt));
+            cam.transform.position = camPos; cam.transform.LookAt(camLook); cam.fieldOfView = 50;
+        }
+
+        // Small window with the face of the player who won the point.
+        void CloseUp(float dt)
+        {
+            starTime -= dt; bool on = starTime > 0 && starTime < 1.42f && star; closeUp.enabled = on || Time.frameCount < 6; hud.Frame(on); if (!on) { if (starTime <= 0) star = null; return; }
+            var h = star.Head.position + Vector3.up * .08f; var f = star.transform.forward; closeUp.transform.position = h + f * 1.35f + star.transform.right * -.45f; closeUp.transform.LookAt(h);
+        }
+
+        float view = 43;
+        Vector3 CamGoal(out Vector3 look)
+        {
+            float x = me != null ? me.ViewPos.x : 0, b = sim.BallHeld ? 0 : sim.BallView.x, mate = me != null ? sim.Players[1].ViewPos.x : 0;
+            if (sim.Phase == Phase.PointOver && !demo && sim.Score.Winner >= 0 && pointAge > .5f) { look = new Vector3(x * .5f, 1f, -3f); return new Vector3(x * .5f, 4.6f, -13.2f); }
+            // widen for high or wide balls, keep the partner in the picture and follow anybody who runs out through a door
+            float outside = Mathf.Max(0, Mathf.Abs(x) - 4.9f, Mathf.Abs(mate) - 4.9f), high = sim.BallHeld ? 0 : Mathf.Clamp01((sim.BallView.y - 4.5f) / 4), wide = Mathf.Clamp01(Mathf.Abs(x - mate) / 9);
+            view = Mathf.Lerp(view, (Profile.Camera == 1 ? 52 : 43) + high * 6 + Mathf.Min(outside, 5) * 1.6f + Mathf.Max(0, wide - .75f) * 10, 1 - Mathf.Exp(-2.5f * Time.deltaTime)); float side = Mathf.Abs(x) > 4.9f ? x * .62f : x * .36f;
+            look = new Vector3(x * (Mathf.Abs(x) > 4.9f ? .5f : .24f) + b * .07f, .2f + high * .7f, -2.7f); if (Profile.Camera == 1) { look.y += .25f; return new Vector3(side * 1.25f, 4.1f, -13.6f); } if (Profile.Camera == 2) { look.z += .9f; return new Vector3(side * .6f, 10.2f, -15.8f); } return new Vector3(side, 6.5f, -15.6f - Mathf.Min(outside, 5) * .5f);
+        }
+
+        Vector3 HeldBall()
+        {
+            var sv = views[sim.Server.Index]; var held = sv.LeftHand.position + sv.LeftHand.up * .09f;
+            if (sim.Phase != Phase.Serving) return held;
+            // drop, one bounce, up to the racket
+            float u = Mathf.Clamp01(sim.Server.SwingTime / MatchSim.ContactTime[(int)Swing.Serve]);
+            var hit = sim.Server.ViewPos + MatchSim.Turn(sim.ContactOffset[(int)Swing.Serve], sim.Server.Forward > 0 ? 0 : 180);
+            if (u < .5f) { float q = u / .5f; var p = Vector3.Lerp(held, hit, q * .6f); p.y = Mathf.Lerp(held.y, .033f, q * q); return p; }
+            { float q = (u - .5f) / .5f; var p = Vector3.Lerp(held, hit, .6f + q * .4f); p.y = Mathf.Lerp(.033f, hit.y, 1 - (1 - q) * (1 - q)); return p; }
+        }
+
+        Transform Marker(string n, float r, out Material m)
+        {
+            var g = new GameObject(n); var l = g.AddComponent<LineRenderer>(); l.useWorldSpace = false; l.loop = true; l.widthMultiplier = .045f; l.positionCount = 40; l.alignment = LineAlignment.TransformZ; l.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; g.transform.rotation = Quaternion.Euler(90, 0, 0);
+            for (int i = 0; i < 40; i++) { float a = i / 40f * Mathf.PI * 2; l.SetPosition(i, new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, 0)); }
+            m = l.material = new Material(markerMaterial); g.SetActive(false); return g.transform;
+        }
+    }
+}
