@@ -12,6 +12,7 @@ Shader "Padel/City"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Precise.hlsl"
             CBUFFER_START(UnityPerMaterial)
             half4 _LightColor0a, _Glass, _Haze, _Sun, _Shade; float4 _SunDir; float _Lights, _HazeFar;
             CBUFFER_END

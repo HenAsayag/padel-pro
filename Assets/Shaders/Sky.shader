@@ -16,6 +16,7 @@ Shader "Padel/Sky"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Precise.hlsl"
             CBUFFER_START(UnityPerMaterial)
             half4 _Top, _Mid, _Low, _Ground, _SunColor, _CloudLit, _CloudDark; float4 _SunDir; float _SunSize, _Glow, _Cloud, _Stars;
             CBUFFER_END

@@ -1,5 +1,32 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-9082818428953384284
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dffd75c6cf5e26843be8893fada27a36, type: 3}
+  m_Name: DLSS
+  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::DLSSOptions
+  m_UpscalerId: 
+  m_InjectionPoint: 0
+  m_ResolutionMode: 0
+  m_EnableReactiveMaskPass: 0
+  m_ReactiveMaskUseComponentMax: 0
+  m_ReactiveMaskScale: 1
+  m_ApplyReactiveMaskThreshold: 0
+  m_ReactiveMaskThreshold: 0.2
+  m_ReactiveMaskBinaryValue: 1
+  m_DLSSQualityMode: 2
+  m_DLSSRenderPresetQuality: 0
+  m_DLSSRenderPresetBalanced: 0
+  m_DLSSRenderPresetPerformance: 0
+  m_DLSSRenderPresetUltraPerformance: 0
+  m_DLSSRenderPresetDLAA: 0
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -20,7 +47,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f288ae1f4751b564a96ac7587541f7a2, type: 2}
   m_DefaultRendererIndex: 0
   m_RequireDepthTexture: 1
-  m_RequireOpaqueTexture: 1
+  m_RequireOpaqueTexture: 0
   m_OpaqueDownsampling: 1
   m_SupportsTerrainHoles: 1
   m_SupportsHDR: 1
@@ -32,8 +59,13 @@ MonoBehaviour:
   m_SelectedUpscalerName: 
   m_UpscalerPriority:
   - upscalerId: unity.auto
-    upscalerName: Auto (Bilinear or Nearest-Neighbor)
-  m_UpscalerOptions: []
+    upscalerName: unity.auto
+  - upscalerId: nvidia.dlss4
+    upscalerName: nvidia.dlss4
+  - upscalerId: unity.stp
+    upscalerName: unity.stp
+  m_UpscalerOptions:
+  - {fileID: -9082818428953384284}
   m_FsrOverrideSharpness: 0
   m_FsrSharpness: 0.92
   m_EnableLODCrossFade: 1
@@ -50,7 +82,7 @@ MonoBehaviour:
   m_ProbeVolumeSHBands: 1
   m_MainLightRenderingMode: 1
   m_MainLightShadowsSupported: 1
-  m_MainLightShadowmapResolution: 2048
+  m_MainLightShadowmapResolution: 4096
   m_AdditionalLightsRenderingMode: 1
   m_AdditionalLightsPerObjectLimit: 8
   m_AdditionalLightShadowsSupported: 1
@@ -62,10 +94,10 @@ MonoBehaviour:
   m_ReflectionProbeBoxProjection: 1
   m_ReflectionProbeAtlas: 1
   m_ShadowDistance: 38
-  m_ShadowCascadeCount: 2
+  m_ShadowCascadeCount: 4
   m_Cascade2Split: 0.25
   m_Cascade3Split: {x: 0.1, y: 0.3}
-  m_Cascade4Split: {x: 0.12299999, y: 0.2926, z: 0.53599995}
+  m_Cascade4Split: {x: 0.1, y: 0.27, z: 0.62}
   m_CascadeBorder: 0.107758604
   m_ShadowDepthBias: 0.1
   m_ShadowNormalBias: 0.5
@@ -73,7 +105,7 @@ MonoBehaviour:
   m_SoftShadowsSupported: 1
   m_ConservativeEnclosingSphere: 1
   m_NumIterationsEnclosingSphere: 64
-  m_SoftShadowQuality: 3
+  m_SoftShadowQuality: 2
   m_AdditionalLightsCookieResolution: 2048
   m_AdditionalLightsCookieFormat: 3
   m_UseSRPBatcher: 1
@@ -83,7 +115,7 @@ MonoBehaviour:
   m_SupportsLightLayers: 1
   m_StoreActionsOptimization: 0
   m_UseAdaptivePerformance: 1
-  m_ColorGradingMode: 0
+  m_ColorGradingMode: 1
   m_ColorGradingLutSize: 32
   m_AllowPostProcessAlphaOutput: 0
   m_UseFastSRGBLinearConversion: 0

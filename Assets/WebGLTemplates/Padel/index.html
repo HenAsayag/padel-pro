@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0b0e">
+<title>Padel Pro</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23ff9f1c'/><path d='M4 10c8 2 8 10 0 13M28 9c-8 2-8 11 0 14' fill='none' stroke='white' stroke-width='2'/></svg>">
+<style>
+html,body{margin:0;height:100%;background:#0a0b0e;color:#fff;font-family:system-ui,"Segoe UI",Arial,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;touch-action:none}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;box-sizing:border-box;text-align:center;background:#0a0b0e}
+h1{margin:0;font-size:40px}
+#bar{width:min(420px,80vw);height:10px;border-radius:5px;background:#2a2d35;overflow:hidden}
+#fill{height:100%;width:0;background:#ff9f1c}
+#note{min-height:1.5em;color:#c2c7d1;max-width:34em}
+.keys{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 26px;font-size:18px}
+kbd{font:600 16px system-ui;background:#23262d;border:1px solid #5c616d;border-radius:6px;padding:3px 9px}
+#full{position:fixed;left:14px;bottom:14px;width:44px;height:44px;border:0;border-radius:8px;background:#0a0b0ea0;color:#fff;font-size:22px;cursor:pointer;display:none}
+.touch{display:none}
+#turn{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:28px;box-sizing:border-box;text-align:center;background:#0a0b0e;z-index:5}
+#turn b{font-size:28px}
+#turn span{color:#c2c7d1;font-size:19px;max-width:20em}
+#turn svg{width:112px;height:112px}
+#land{border:0;border-radius:14px;background:#ff9f1c;color:#0a0b0e;font:700 24px system-ui;padding:18px 36px;display:none}
+@media (pointer:coarse){.touch{display:block}.keys{display:none}h1{font-size:34px}#note{font-size:18px}}
+@media (pointer:coarse) and (orientation:portrait){#turn{display:flex}}
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div id="load">
+<h1>Padel Pro</h1>
+<div class="keys"><span><kbd>Arrows</kbd> move and aim</span><span><kbd>A</kbd> hit</span><span><kbd>S</kbd> lob</span><span><kbd>D</kbd> smash</span></div>
+<div class="touch">Left thumb moves, right thumb hits: hold, and let go in the green</div>
+<div id="bar" role="progressbar" aria-label="Loading"><div id="fill"></div></div>
+<div id="note">Loading the game...</div>
+</div>
+<button id="full" aria-label="Full screen" title="Full screen">⛶</button>
+<div id="turn">
+<svg viewBox="0 0 112 112" fill="none" stroke="#ff9f1c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="50" width="84" height="46" rx="8"/><path d="M30 34a34 34 0 0 1 50-6M82 14v15H67"/></svg>
+<b>Turn your phone sideways</b><span>The game fills the screen when the phone lies on its side. If the screen does not turn, switch off the rotation lock.</span>
+<button id="land">Full screen</button>
+</div>
+<script>
+// Unity 6000.7 stops at every touch when it uses the browser's own suspending calls; without them it takes its older way
+try { delete WebAssembly.Suspending; delete WebAssembly.promising; } catch (e) { console.log(e.message); }
+const $ = id => document.getElementById(id), canvas = $("unity-canvas");
+const fail = t => { $("load").style.display = "flex"; $("bar").style.display = "none"; $("note").textContent = t; };
+// phones: the first touch fills the screen and turns it sideways, where the browser can do that (not on iPhone)
+const finger = matchMedia("(pointer:coarse)").matches, root = document.documentElement, canFill = !!root.requestFullscreen;
+const fill = async () => { try { if (!document.fullscreenElement) await root.requestFullscreen({ navigationUI: "hide" }); await screen.orientation.lock("landscape"); } catch (e) { console.log("full screen: " + e.message); } };
+if (finger && canFill) { $("land").style.display = "block"; $("land").onclick = fill; let tries = 0; const first = () => { if (document.fullscreenElement || ++tries > 2) canvas.removeEventListener("pointerup", first); else fill(); }; canvas.addEventListener("pointerup", first); }
+const button = () => { $("full").style.display = window.game && canFill && !document.fullscreenElement ? "block" : "none"; }; document.addEventListener("fullscreenchange", button);
+// the arrows and space must not scroll the page
+addEventListener("keydown", e => { if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault(); });
+const s = document.createElement("script"); s.src = "Build/{{{ LOADER_FILENAME }}}?v={{{ PRODUCT_VERSION }}}";
+s.onerror = () => fail("The game files did not load. Try refreshing the page.");
+s.onload = () => createUnityInstance(canvas, {
+  dataUrl: "Build/{{{ DATA_FILENAME }}}?v={{{ PRODUCT_VERSION }}}", frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}?v={{{ PRODUCT_VERSION }}}", codeUrl: "Build/{{{ CODE_FILENAME }}}?v={{{ PRODUCT_VERSION }}}",
+  streamingAssetsUrl: "StreamingAssets", companyName: {{{ JSON.stringify(COMPANY_NAME) }}}, productName: {{{ JSON.stringify(PRODUCT_NAME) }}}, productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+  devicePixelRatio: Math.min(devicePixelRatio || 1, 1.5),
+  showBanner: (m, type) => { console.log(type + ": " + m); if (type === "error") fail("The game ran into an error. Try refreshing, or use an up-to-date Chrome or Edge."); }
+}, p => { $("fill").style.width = Math.round(p * 100) + "%"; if (p >= .9) $("note").textContent = "Almost ready..."; })
+  .then(u => { window.game = u; $("load").style.display = "none"; canvas.focus(); button(); $("full").onclick = () => { if (finger) fill(); else u.SetFullscreen(1); canvas.focus(); }; })
+  .catch(e => { console.error(e); fail("The game does not open in this browser. Try an up-to-date Chrome or Edge."); });
+if (!document.createElement("canvas").getContext("webgl2")) fail("The game needs a browser with WebGL 2, such as an up-to-date Chrome or Edge."); else document.body.appendChild(s);
+</script>
+</body>
+</html>

@@ -10,12 +10,12 @@ namespace Padel
     public partial class Game
     {
         enum Mode { Menu, Intro, Play, Results } Mode mode = Mode.Menu; Menu menu; bool ready, cupMatch, champion, cheering; readonly Texture[] faces = new Texture[4]; float introAge; const float IntroTime = 3.4f; Light fill; int lesson = -1, targetScore, editing; float walked; Vector3 walkedFrom; GameObject cupObject;
-        static readonly string[] LevelNames = { "קל", "בינוני", "קשה" }, LengthNames = { "מהיר, עד 3 משחקונים", "סט מלא", "הטוב משלושה סטים" }, CameraNames = { "שידור", "קרובה", "גבוהה" }; static readonly float[] Skills = { .15f, .5f, .9f };
+        static readonly string[] LevelNames = { "Easy", "Medium", "Hard" }, LengthNames = { "First to 3 games", "Full set", "Best of 3 sets" }, CameraNames = { "Broadcast", "Close", "High" }; static readonly float[] Skills = { .15f, .5f, .9f };
         int[] Lineup() { int a = Profile.Player, b = Profile.Partner; var l = new List<int> { a, b }; for (int i = 0; i < 4; i++) if (i != a && i != b) l.Add(i); return l.ToArray(); }
 
         IEnumerator Boot(string test)
         {
-            for (int i = 0; i < 3; i++) if (i != Profile.Venue) venue.Set(i); venue.Set(Profile.Venue); yield return null;
+            Wordmark(true); yield return null; yield return Pictures(); venue.Set(Profile.Venue); yield return null;
             // faces for the scoreboard, taken once in an empty corner of the world
             var c = new GameObject("Face camera").AddComponent<Camera>(); c.CopyFrom(cam); c.enabled = false; c.fieldOfView = 16; c.farClipPlane = 6; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(.13f, .19f, .29f); fill.enabled = true; fill.intensity = 2.6f;
             for (int i = 0; i < 4; i++)
@@ -23,7 +23,36 @@ namespace Padel
                 var v = Instantiate(characterPrefabs[i], new Vector3(0, 60, 0), Quaternion.Euler(0, 180, 0)).GetComponent<CharacterView>(); for (int k = 0; k < 24; k++) v.Pose(.05f, true, new Vector3(0, 60 + v.HeadRest, -3)); var h = v.Head.position + new Vector3(0, .075f, 0); c.transform.position = h + new Vector3(.12f, .02f, -1.35f); c.transform.LookAt(h); fill.transform.position = h + new Vector3(-.7f, .5f, -1.2f); yield return null;
                 var rt = new RenderTexture(320, 320, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) ; c.targetTexture = rt; for (int k = 0; k < 3; k++) { c.Render(); yield return null; } c.targetTexture = null; faces[i] = rt; Destroy(v.gameObject); yield return null;
             }
-            Destroy(c.gameObject); Build(true, .6f); ready = true; MainPage(); mode = Mode.Menu; sfx.Music(1); hud.Fade(false); if (test != null) StartCoroutine(Shots(test));
+            Destroy(c.gameObject); Build(true, .6f); ready = true; CharacterView.Eyes = new[] { cam, closeUp }; SetQuality(Profile.Quality); mode = Mode.Menu; sfx.Music(1); hud.Fade(false); if (lab) MainPage(); else titleOn = true; if (test != null) StartCoroutine(Shots(test));
+        }
+
+        // ---------------------------------------------------------------- pictures for the main page, taken from the game itself while it loads
+        readonly RenderTexture[] views3 = new RenderTexture[3]; bool lab;
+        IEnumerator Pictures()
+        {
+            var c = new GameObject("Picture camera").AddComponent<Camera>(); c.CopyFrom(cam); c.enabled = false; UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(c).renderPostProcessing = true;
+            RenderTexture Take(int w, int h) => new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
+            IEnumerator Shoot(RenderTexture rt) { c.targetTexture = rt; for (int k = 0; k < 2; k++) { c.Render(); yield return null; } c.targetTexture = null; }
+            foreach (int i in new[] { Venue.Arena, Venue.Beach, Venue.Roof })
+            {
+                venue.Set(i); yield return null; c.fieldOfView = 46; c.transform.position = new Vector3(8.6f, 4.4f, -13.5f); c.transform.LookAt(new Vector3(-1.2f, 1.7f, 0)); yield return Shoot(views3[i] = Take(960, 540)); load = .15f + .2f * i;
+            }
+            Destroy(c.gameObject);
+        }
+
+        // ---------------------------------------------------------------- loading and title
+        Canvas titleCanvas; CanvasGroup titleGroup; Text titlePress; Image titleBar; float load, titleAge; bool titleOn;
+        void Wordmark(bool on)
+        {
+            if (titleCanvas) return; titleCanvas = Ui.Screen("Title canvas", 9); titleGroup = titleCanvas.gameObject.AddComponent<CanvasGroup>(); var t = titleCanvas.transform; var mid = Vector2.one * .5f; var shade = Ui.Box(t, "Shade", new Vector2(.5f, 0), Vector2.zero, new Vector2(900, 3000), new Color(.020f, .022f, .030f, .85f), false); shade.sprite = Ui.Fade; shade.rectTransform.pivot = mid; shade.rectTransform.localRotation = Quaternion.Euler(0, 0, 90);
+            Ui.Label(t, "PADEL PRO", 150, Color.white, TextAnchor.MiddleCenter, mid, new Vector2(0, 40), new Vector2(1500, 170), true, true); Ui.Label(t, "Padel doubles", 40, Color.white, TextAnchor.MiddleCenter, mid, new Vector2(0, -62), new Vector2(1000, 60), true, true); titlePress = Ui.Label(t, "", 28, Color.white, TextAnchor.MiddleCenter, new Vector2(.5f, 0), new Vector2(0, 96), new Vector2(1200, 50), false, true); var tr = Ui.Box(t, "Track", new Vector2(.5f, 0), new Vector2(0, 84), new Vector2(360, 6), new Color(1, 1, 1, .16f)); titleBar = Ui.Box(tr.transform, "Fill", new Vector2(0, .5f), Vector2.zero, new Vector2(6, 6), Ui.Accent);
+        }
+        /// <summary>The camera travels around the court while four players keep a rally going.</summary>
+        void TitleStep(float dt)
+        {
+            if (!titleCanvas) return; if (!ready) { load = Mathf.MoveTowards(load, .95f, dt * .12f); titleBar.rectTransform.sizeDelta = new Vector2(360 * load, 6); Ui.Put(titlePress, ""); return; }
+            titleBar.transform.parent.gameObject.SetActive(false); titleAge += dt; titleGroup.alpha = Mathf.MoveTowards(titleGroup.alpha, titleOn ? 1 : 0, dt * 3.5f); if (!titleOn) { if (titleGroup.alpha <= 0) { Destroy(titleCanvas.gameObject); titleCanvas = null; } return; }
+            Ui.Put(titlePress, padUsed ? "Press A" : Application.isMobilePlatform ? "Tap to start" : "Press any key"); titlePress.color = new Color(1, 1, 1, .62f + .38f * Mathf.Cos(titleAge * 2.6f)); float a = -.75f + titleAge * .055f; cam.transform.position = new Vector3(Mathf.Sin(a) * 13.4f, 3.7f + Mathf.Sin(titleAge * .13f) * .9f, -Mathf.Cos(a) * 14.2f); cam.transform.LookAt(new Vector3(0, 1.35f, 0)); cam.fieldOfView = 44; venue.Focus(0); fill.enabled = false;
         }
 
         /// <summary>Fade to black, do the change, fade back.</summary>
@@ -36,60 +65,72 @@ namespace Padel
 
         // ---------------------------------------------------------------- pages
         void Page(string t, string s, Action back, int start, Action<RectTransform> card, params Row[] r) { shotAge = 0; menu.Open(t, s, r, back, start, card); }
-        static string OnOff(bool b) => b ? "פועל" : "כבוי";
+        static string OnOff(bool b) => b ? "On" : "Off";
         int home;
         void MainPage()
         {
-            Stand(0, Profile.Player); int was = home; var rows = new List<Row>
+            Stand(3, Lineup()); int was = home; var l = Lineup(); Row Page(string n, Action open, int from) => new Row(n, () => Page1(open, from)).As(Part.Nav); Row Chip(string n, string v, Action open) => new Row(n, () => v, null) { Go = open }.As(Part.Chip); Row Who(int i, string role, Action open) => new Row(Profile.Name(l[i]), open, role, i < 2).As(Part.Player, null, () => Above(i));
+            var rows = new List<Row>
             {
-                new Row("משחק מהיר", () => Page1(SetupPage, 0), "זוגות, בחירת זירה, רמה ואורך", true), new Row("טורניר", () => Page1(CupPage, 1), "שלושה שלבים בדרך לגביע"), new Row("אימון ואתגר", () => Page1(PracticePage, 2), "חבטות, מטרות והדרכה למתחילים"), new Row("השחקנים", () => Page1(PlayersPage, 3), "שמות, צבעי תלבושת ובחירת שחקן"),
-                new Row("הישגים", () => Page1(RecordsPage, 4), "ניצחונות ושיאים"), new Row("הגדרות", () => Page1(() => SettingsPage(MainPage), 5), "קול, תצוגה ומצלמה"), new Row("איך משחקים", () => Page1(HowPage, 6), "מקשים וחוקים"), new Row("קרדיטים", () => Page1(CreditsPage, 7), "מקורות ורישיונות")
+                new Row("Play", () => Launch(false), "", true).As(Part.Play), Page("Tournament", CupPage, 1), Page("Practice", PracticePage, 2), Page("Players", PlayersPage, 3), Page("Records", RecordsPage, 4), Page("Settings", () => { Stand(0, Profile.Player); SettingsPage(MainPage); }, 5), Page("Help", HowPage, 6), Page("Credits", CreditsPage, 7),
+                Chip("Court", Venue.Names[Profile.Venue], ChooseCourt), Chip("Opponents", LevelNames[Profile.Level], ChooseLevel), Chip("Speed", Profile.SpeedNames[Profile.Speed], ChooseSpeed), Chip("Length", LengthNames[Profile.Length], ChooseLength),
+                Who(0, "You", ChooseMe), Who(1, "Partner", ChooseMate), Who(2, "Opponent", ChooseLevel), Who(3, "Opponent", ChooseLevel)
             };
-            if (!Application.isMobilePlatform) rows.Add(new Row("יציאה", Application.Quit, "סגירת המשחק")); Page("פאדל זוגות", Profile.Taught ? "מה משחקים היום?" : "פעם ראשונה? מומלץ להתחיל בהדרכה שבאימון", null, was, null, rows.ToArray());
+            if (!Ui.Touch && !Profile.Web) rows.Add(new Row("Quit", Application.Quit).As(Part.Nav)); this.Page("PADEL PRO", Profile.Taught ? "" : "New here? Try the tutorial in Practice", null, was, null, rows.ToArray());
         }
+        /// <summary>Point on the screen just over a player's hair.</summary>
+        Vector3 Above(int i) => i < stand.Count ? cam.WorldToScreenPoint(stand[i].transform.position + Vector3.up * (stand[i].HeadRest + .27f)) : Vector3.zero;
+
+        /// <summary>One match setting on a panel over the lobby. Choosing the marked option once more goes back, like Done.</summary>
+        void Choose(string head, int from, string[] names, string[] notes, Func<int> now, Action<int> set, Func<int, Texture> picture = null)
+        {
+            home = from; var rows = new List<Row>(); for (int i = 0; i < names.Length; i++) { int k = i; rows.Add(new Row(names[i], () => { if (now() == k) { MainPage(); return; } set(k); Profile.Save(); }, notes == null ? "" : notes[i]) { On = () => now() == k }.As(Part.Option, picture == null ? null : () => picture(k))); }
+            rows.Add(new Row("Done", MainPage, "", true).As(Part.Done)); Stand(3, Lineup()); Page(head, "", MainPage, now(), null, rows.ToArray());
+        }
+        string[] Names(int from, int count) { var n = new string[count]; for (int i = 0; i < count; i++) n[i] = Profile.Name((from + i) % 4); return n; }
+        void ChooseCourt() => Choose("Choose a court", 8, Venue.Names, null, () => Profile.Venue, k => { Profile.Venue = k; venue.Set(k); }, k => views3[k]);
+        void ChooseLevel() => Choose("How strong are the opponents?", 9, LevelNames, new[] { "Slower opponents and more time to hit", "A balanced match", "Fast opponents, precise timing" }, () => Profile.Level, k => Profile.Level = k);
+        void ChooseSpeed() => Choose("Game speed", 10, Profile.SpeedNames, new[] { "Calm, good for learning", "Everything moves quicker", "For quick thumbs" }, () => Profile.Speed, k => Profile.Speed = k);
+        void ChooseLength() => Choose("Match length", 11, LengthNames, new[] { "Short and quick", "Golden point and tie-break", "Win two sets" }, () => Profile.Length, k => Profile.Length = k);
+        void ChooseMe() => Choose("Who are you?", 12, Names(0, 4), null, () => Profile.Player, k => { Profile.Player = k; Stand(3, Lineup()); }, k => faces[k]);
+        void ChooseMate() => Choose("Who is your partner?", 13, Names(Profile.Player + 1, 3), null, () => Profile.Mate - 1, k => { Profile.Mate = k + 1; Stand(3, Lineup()); }, k => faces[(Profile.Player + 1 + k) % 4]);
         void Page1(Action open, int from) { home = from; open(); }
         void MatchFaces() => Stand(1, Profile.Player, Profile.Partner);
-        void SetupPage()
-        {
-            MatchFaces(); Page("משחק מהיר", Profile.Name(Profile.Player) + " ו" + Profile.Name(Profile.Partner), MainPage, 0, null,
-                new Row("התחלה", () => Launch(false), "יוצאים למגרש", true), new Row("השחקן שלי", () => Profile.Name(Profile.Player), d => { Profile.Player += d; MatchFaces(); }, "השחקן שבשליטתך"), new Row("שותף", () => Profile.Name(Profile.Partner), d => { Profile.Mate += d; MatchFaces(); }, "שני הנותרים הם היריבים"),
-                new Row("זירה", () => Venue.Names[Profile.Venue], d => { Profile.Venue += d; venue.Set(Profile.Venue); }, "שלוש זירות עם תאורה ואווירה שונות"), new Row("קצב", () => Profile.SpeedNames[Profile.Speed], d => Profile.Speed += d, "מהירות הכדור והשחקנים"), new Row("רמת היריבים", () => LevelNames[Profile.Level], d => Profile.Level += d, "ברמה קלה חלון התזמון רחב יותר"), new Row("אורך", () => LengthNames[Profile.Length], d => Profile.Length += d, "בסט מלא יש נקודת זהב ושובר שוויון"));
-        }
         void Launch(bool cup)
         {
             cupMatch = cup; int st = Mathf.Max(0, Profile.Cup); Go(() =>
             {
                 menu.Close(); saved = null; lesson = -1; venue.Set(cup ? Profile.StageVenue[st] : Profile.Venue); venue.Turn(false); Build(false, cup ? Profile.StageSkill[st] : Skills[Profile.Level], cup); ClearStand(); fx.Stop(); venue.Focus(0); mode = Mode.Intro; introAge = 0; hud.ShowPlay(false);
-                hud.Intro(true, Venue.Names[venue.Now], cup ? "טורניר, " + Profile.Stages[st] : LengthNames[Profile.Length]); sfx.Music(0); sfx.Sting(0); crowd.React(.5f); sfx.React(.6f);
+                hud.Intro(true, Venue.Names[venue.Now], cup ? "Tournament, " + Profile.Stages[st] : LengthNames[Profile.Length]); sfx.Music(0); sfx.Sting(0); crowd.React(.5f); sfx.React(.6f);
             });
         }
         void IntroStep(float dt)
         {
             introAge += dt; float u = Mathf.SmoothStep(0, 1, Mathf.Clamp01(introAge / IntroTime)), a = Mathf.Lerp(1.15f, 0, u), rad = Mathf.Lerp(12.5f, 15.6f, u); cam.transform.position = new Vector3(Mathf.Sin(a) * rad, Mathf.Lerp(3.2f, 6.5f, u), -Mathf.Cos(a) * rad); cam.transform.LookAt(new Vector3(0, Mathf.Lerp(2.2f, .2f, u), Mathf.Lerp(3, -2.7f, u))); cam.fieldOfView = Mathf.Lerp(56, 43, u);
-            if (introAge < IntroTime) return; mode = Mode.Play; camPos = cam.transform.position; camLook = new Vector3(0, .2f, -2.7f); hud.Intro(false); hud.ShowPlay(true); Hints(); hud.Say(sim.Server == me ? "ההגשה שלך" : "מתחילים", sim.Server == me && !touch.On ? Say("החזיקו {hit} ושחררו בירוק") : "", 2.2f);
+            if (introAge < IntroTime) return; mode = Mode.Play; camPos = cam.transform.position; camLook = new Vector3(0, .2f, -2.7f); hud.Intro(false); hud.ShowPlay(true); Hints(); hud.Say(sim.Server == me ? "Your serve" : "Let's play", sim.Server == me && !touch.On ? Say("Hold {hit}, let go in the green") : "", 2.2f);
         }
 
         void PausePage()
         {
-            var r = new List<Row> { new Row("המשך", () => Pause(false), "", true) };
-            if (sim.Drill != Drill.None) { if (saved != null) r.Add(new Row("חזרה למשחק השמור", EndDrill)); else r.Add(new Row("אימון אחר", () => PracticePage(PausePage))); }
-            else { r.Add(new Row("התחלה מחדש", () => Launch(cupMatch), "המשחק הנוכחי יימחק")); r.Add(new Row("הפסקה לאימון", () => PracticePage(PausePage), "המשחק נשמר וממשיך אחר כך")); }
-            r.Add(new Row("הגדרות", () => SettingsPage(PausePage))); r.Add(new Row("תפריט ראשי", ToMenu)); menu.Open("השהיה", sim.Drill != Drill.None ? Hud.DrillNames[(int)sim.Drill] : Venue.Names[venue.Now], r, () => Pause(false));
+            var r = new List<Row> { new Row("Resume", () => Pause(false), "", true) };
+            if (sim.Drill != Drill.None) { if (saved != null) r.Add(new Row("Back to the saved match", EndDrill)); else r.Add(new Row("Another drill", () => PracticePage(PausePage))); }
+            else { r.Add(new Row("Restart", () => Launch(cupMatch), "The current match will be lost")); r.Add(new Row("Practice break", () => PracticePage(PausePage), "The match is kept and goes on later")); }
+            r.Add(new Row("Settings", () => SettingsPage(PausePage))); r.Add(new Row("Main menu", ToMenu)); menu.Open("Paused", sim.Drill != Drill.None ? Hud.DrillNames[(int)sim.Drill] : Venue.Names[venue.Now], r, () => Pause(false));
         }
         void PracticePage() { Stand(0, Profile.Player); PracticePage(MainPage); }
         void PracticePage(Action back)
         {
             Row D(string n, Drill d, string h) => new Row(n, () => { lesson = -1; Enter(() => StartDrill(d)); }, h);
-            Page("אימון ואתגר", "אותו כדור שוב ושוב, עד שזה יושב", back, 0, null, new Row("הדרכה למתחילים", () => Enter(() => { lesson = 0; Lesson(); }), "חמישה צעדים קצרים", !Profile.Taught), D("אתגר מטרות", Drill.Targets, $"20 כדורים. השיא שלך: {Profile.BestTargets} נקודות"), D("חבטות יסוד", Drill.Ground, "כדור נוח ליד קו ההגשה"), D("הנחתה", Drill.Smash, "כדור גבוה ליד הרשת"), D("בנדחה", Drill.Bandeja, "חבטת הגנה מעל הראש ששומרת על הרשת"), D("בחאדה", Drill.Bajada, "התקפה על כדור שחוזר גבוה מהזכוכית"), D("פור טרס", Drill.Por3, "הנחתה שיוצאת מעל הדופן בצד"));
+            Page("Practice", "The same ball again and again until it clicks", back, 0, null, new Row("Tutorial", () => Enter(() => { lesson = 0; Lesson(); }), "Five short steps", !Profile.Taught), D("Target challenge", Drill.Targets, $"20 balls. Your best: {Profile.BestTargets} points"), D("Groundstrokes", Drill.Ground, "An easy ball near the service line"), D("Smash", Drill.Smash, "A high ball near the net"), D("Bandeja", Drill.Bandeja, "An overhead that keeps you at the net"), D("Bajada", Drill.Bajada, "Attack a ball that comes high off the glass"), D("Por tres", Drill.Por3, "A smash that leaves over the side wall"));
         }
         void Enter(Action a) { if (mode == Mode.Play) a(); else Go(() => { ClearStand(); venue.Focus(0); a(); }); }
 
         // ---- tournament
         void CupPage()
         {
-            MatchFaces(); int st = Mathf.Max(0, Profile.Cup); var rows = new List<Row> { new Row(Profile.Cup < 0 ? "התחלת טורניר" : "אל " + Profile.Stages[st], () => { if (Profile.Cup < 0) Profile.Cup = 0; Profile.Save(); Launch(true); }, Venue.Names[Profile.StageVenue[st]] + ", עד 3 משחקונים", true), new Row("השחקן שלי", () => Profile.Name(Profile.Player), d => { Profile.Player += d; MatchFaces(); }), new Row("שותף", () => Profile.Name(Profile.Partner), d => { Profile.Mate += d; MatchFaces(); }) };
-            if (Profile.Cup > 0) rows.Add(new Row("טורניר חדש", () => { Profile.Cup = -1; CupPage(); }, "ההתקדמות תימחק"));
-            Page("טורניר", "היריבים משתפרים בכל שלב", MainPage, 0, p => { var l = new List<(string, string)>(); for (int i = 0; i < 3; i++) l.Add((Profile.Stages[i] + ", " + Venue.Names[Profile.StageVenue[i]], i < st ? "עברתם" : i == st ? "הבא בתור" : "נעול")); Table(p, "הדרך לגביע", l); }, rows.ToArray());
+            MatchFaces(); int st = Mathf.Max(0, Profile.Cup); var rows = new List<Row> { new Row(Profile.Cup < 0 ? "Start tournament" : "Play the " + Profile.Stages[st], () => { if (Profile.Cup < 0) Profile.Cup = 0; Profile.Save(); Launch(true); }, Venue.Names[Profile.StageVenue[st]] + ", first to 3 games", true), new Row("You", () => Profile.Name(Profile.Player), d => { Profile.Player += d; MatchFaces(); }), new Row("Partner", () => Profile.Name(Profile.Partner), d => { Profile.Mate += d; MatchFaces(); }) };
+            if (Profile.Cup > 0) rows.Add(new Row("New tournament", () => { Profile.Cup = -1; CupPage(); }, "Your progress will be lost"));
+            Page("Tournament", "The opponents get better every round", MainPage, 0, p => { var l = new List<(string, string)>(); for (int i = 0; i < 3; i++) l.Add((Profile.Stages[i] + ", " + Venue.Names[Profile.StageVenue[i]], i < st ? "Won" : i == st ? "Next" : "Locked")); Table(p, "Road to the cup", l); }, rows.ToArray());
         }
 
         // ---- players
@@ -97,63 +138,85 @@ namespace Padel
         void Page2(int at)
         {
             Stand(2, editing); void Turn(int d) { editing = (editing + d + 4) % 4; Stand(2, editing); }
-            Page("השחקנים", "השמות והצבעים נשמרים במכשיר", MainPage, at, null, new Row("שחקן", () => (editing + 1) + " מתוך 4", Turn, "מעבר בין ארבעת השחקנים"), new Row("שם", () => Profile.Name(editing), d => Rename(), "לחיצה פותחת עריכה, עד 12 תווים") { Go = Rename }, new Row("תלבושת", () => Profile.KitNames[Profile.Kit(editing)], d => { Profile.Kit(editing, Profile.Kit(editing) + d); foreach (var v in stand) v.Dress(editing, Profile.Kit(editing), venue); Profile.Save(); }, "צבע החולצה והמכנסיים או החצאית"), new Row("לשחק עם השחקן הזה", () => { Profile.Player = editing; Profile.Save(); MainPage(); }, "", true));
+            Page("Players", "Names and colors are saved on this device", MainPage, at, null, new Row("Player", () => (editing + 1) + " of 4", Turn, "Look at each of the four players"), new Row("Name", () => Profile.Name(editing), d => Rename(), "Select to edit, up to 12 letters") { Go = Rename }, new Row("Outfit", () => Profile.KitNames[Profile.Kit(editing)], d => { Profile.Kit(editing, Profile.Kit(editing) + d); foreach (var v in stand) v.Dress(editing, Profile.Kit(editing), venue); Profile.Save(); }, "Color of the shirt and the shorts or skirt"), new Row("Play as this player", () => { Profile.Player = editing; Profile.Save(); MainPage(); }, "", true));
         }
-        void Rename() => menu.Edit("שם השחקן", Profile.Name(editing), s => Profile.Name(editing, s));
+        void Rename() => menu.Edit("Player name", Profile.Name(editing), s => Profile.Name(editing, s));
 
         void RecordsPage()
         {
-            Stand(0, Profile.Player); int m = Profile.Matches; Page("הישגים", "", MainPage, 0, p => Table(p, "השיאים שלי", new List<(string, string)> { ("משחקים", m.ToString()), ("ניצחונות", m > 0 ? $"{Profile.Wins} ({Mathf.RoundToInt(Profile.Wins * 100f / m)}%)" : "0"), ("גביעים", Profile.Titles.ToString()), ("אתגר מטרות", Profile.BestTargets + " נקודות"), ("הנקודה הארוכה", Profile.LongestRally + " חבטות"), ("החבטה המהירה", Profile.Fastest + " קמ״ש") }), new Row("חזרה", MainPage));
+            Stand(0, Profile.Player); int m = Profile.Matches; Page("Records", "", MainPage, 0, p => Table(p, "My records", new List<(string, string)> { ("Matches", m.ToString()), ("Wins", m > 0 ? $"{Profile.Wins} ({Mathf.RoundToInt(Profile.Wins * 100f / m)}%)" : "0"), ("Cups", Profile.Titles.ToString()), ("Target challenge", Profile.BestTargets + " points"), ("Longest rally", Profile.LongestRally + " shots"), ("Fastest shot", Profile.Fastest + " km/h") }, 0, 0), new Row("Back", MainPage));
         }
-        void SettingsPage(Action back)
+        static readonly string[] SettingTabs = { "Sound", "Display", "Game" };
+        void SettingsPage(Action back) => SettingsPage(back, 0, 1);
+        void SettingsPage(Action back, int tab, int start)
         {
-            Row V(string n, Func<int> g, Action<int> s) => new Row(n, () => (g() * 10).ToString(), d => s(g() + d), "", () => g() * .1f); var r = new List<Row> { V("מוזיקה", () => Profile.Music, v => Profile.Music = v), V("אפקטים", () => Profile.Effects, v => Profile.Effects = v), V("קהל", () => Profile.Fans, v => Profile.Fans = v),
-                new Row("איכות", () => Quality[Profile.Quality].name, d => { Profile.Quality += d; SetQuality(Profile.Quality); }, "קצב תמונות וגובה הציור"), new Row("מצלמה", () => CameraNames[Profile.Camera], d => Profile.Camera += d, "זווית המשחק"), new Row("רעד מצלמה", () => OnOff(Profile.Shake), d => Profile.Shake = !Profile.Shake), new Row("קצב המשחק", () => Profile.SpeedNames[Profile.Speed], d => Profile.Speed += d, "מהירות הכדור והשחקנים"), new Row("ריצה אוטומטית", () => OnOff(Profile.AutoRun), d => Profile.AutoRun = !Profile.AutoRun, "כשלא נוגעים בתנועה, השחקן רץ לכדור לבד"), new Row("הילוך חוזר", () => OnOff(Profile.Replays), d => Profile.Replays = !Profile.Replays) }; if (!Ui.Touch) r.Add(new Row("שורת מקשים", () => OnOff(Profile.Hints), d => { Profile.Hints = !Profile.Hints; if (paused) Hints(); }));
-            if (!Application.isMobilePlatform) r.Add(new Row("מסך מלא", () => OnOff(Screen.fullScreen), d => Screen.fullScreen = !Screen.fullScreen)); r.Add(new Row("חזרה", () => { Profile.Save(); back(); })); menu.Open("הגדרות", "", r, () => { Profile.Save(); back(); });
+            Row V(string n, Func<int> g, Action<int> s) => new Row(n, () => (g() * 10).ToString(), d => s(g() + d), "", () => g() * .1f); Row Switch(string n, Func<bool> g, Action<bool> s, string help = "") => new Row(n, () => OnOff(g()), d => s(!g()), help) { On = g };
+            var r = new List<Row> { Row.Strip(SettingTabs, () => tab, d => { Profile.Save(); SettingsPage(back, ((tab + d) % 3 + 3) % 3, 0); }) };
+            if (tab == 0) { r.Add(V("Music", () => Profile.Music, v => Profile.Music = v)); r.Add(V("Effects", () => Profile.Effects, v => Profile.Effects = v)); r.Add(V("Crowd", () => Profile.Fans, v => Profile.Fans = v)); }
+            else if (tab == 1)
+            {
+                r.Add(new Row("Quality", () => way != Way.Plain ? SharpNames[Profile.Quality] : Quality[Profile.Quality].name, d => { Profile.Quality += d; SetQuality(Profile.Quality); }, "Ultra uses the full resolution and speed of your screen")); r.Add(new Row("Camera", () => CameraNames[Profile.Camera], d => Profile.Camera += d, "The view during play")); r.Add(Switch("Camera shake", () => Profile.Shake, v => Profile.Shake = v)); r.Add(Switch("Replays", () => Profile.Replays, v => Profile.Replays = v, "After special points"));
+                if (!Ui.Touch) r.Add(Switch("Key reminder", () => Profile.Hints, v => { Profile.Hints = v; if (paused) Hints(); }, "A line with the keys at the bottom of the screen")); if (!Application.isMobilePlatform) r.Add(Switch("Full screen", () => fullWanted ?? Screen.fullScreen, v => { fullWanted = v; if (v && !Profile.Web) FullSize(); else if (!Profile.Web) Screen.SetResolution(1280, 720, FullScreenMode.Windowed); else Screen.fullScreen = v; }));
+                if (Larger() is Resolution big) r.Add(new Row("Resolution", () => Picked() is Resolution now ? $"{now.width} x {now.height}" : "Same as Windows", d => { Profile.Size += d; if (Profile.Size == 2 && Middle() == null) Profile.Size += d; if (fullWanted ?? Screen.fullScreen) FullSize(); }, "Full screen only. Smaller sizes run faster"));
+            }
+            else { r.Add(new Row("Game speed", () => Profile.SpeedNames[Profile.Speed], d => Profile.Speed += d, "Speed of the ball and the players")); r.Add(Switch("Auto run", () => Profile.AutoRun, v => Profile.AutoRun = v, "Your player runs to the ball while you are not moving")); if (!Ui.Touch) r.Add(Switch("Controller rumble", () => Profile.Rumble, v => Profile.Rumble = v, "On your own shots")); }
+            r.Add(new Row("Back", () => { Profile.Save(); back(); })); menu.Open("Settings", "", r, () => { Profile.Save(); back(); }, start);
         }
+        bool? fullWanted;
         void HowPage()
         {
-            Stand(-1); Page("איך משחקים", "", MainPage, 0, p => { if (Ui.Touch) Table(p, "מסך מגע", new List<(string, string)> { ("תנועה, ועד הקצה לספרינט", "אצבע שמאל"), ("להחזיק ולשחרר בירוק", "חבטה"), ("להחליק את האצבע תוך כדי", "כיוון"), ("כששני היריבים ברשת", "לוב"), ("כדור גבוה", "הנחתה") }, 0); else Table(p, "מקלדת", new List<(string, string)> { ("תנועה", "WASD"), ("חבטה: להחזיק ולשחרר בירוק", "רווח"), ("כיוון", "חצים"), ("ספרינט", "Shift"), ("השותף לרשת / אחורה", "E / Q"), ("לוב / הנחתה", "L / I"), ("בנדחה / בחאדה", "B / N"), ("גב יד / כף יד", "J / K") }, 0); Table(p, "החוקים בקצרה", new List<(string, string)> { ("הכדור קופץ פעם אחת לכל היותר", "רצפה"), ("מותר אחרי קפיצה בצד שלך", "קירות"), ("פגיעה ישירה בקיר היריב: בחוץ", "חבטה"), ("אלכסונית, מתחת למותן", "הגשה"), ("מחליפים אחרי משחקון אי זוגי", "צדדים") }, Ui.Touch ? 290 : 400); }, new Row("להדרכה", () => Enter(() => { lesson = 0; Lesson(); }), "ללמוד תוך כדי משחק", true), new Row("חזרה", MainPage));
+            Stand(-1); Page("How to play", "", MainPage, 0, p => { if (Ui.Touch) Table(p, "Touch screen", new List<(string, string)> { ("Move; push to the edge to sprint", "Left thumb"), ("Hold, let go in the green", "Hit"), ("Slide your thumb while holding", "Aim"), ("When both opponents are at the net", "Lob"), ("A high ball", "Smash") }, 0, 0, 2); else if (Profile.Web) Table(p, "Keyboard", new List<(string, string)> { ("Move, and aim while holding", "Arrows"), ("Hit: hold, let go in the green", "A"), ("Lob: both opponents at the net", "S"), ("Smash: a high ball", "D"), ("Sprint", "Shift"), ("Partner to the net / back", "E / Q"), ("Bandeja / bajada", "B / N"), ("Paused", "P") }, 0); else Table(p, "Keyboard", new List<(string, string)> { ("Move", "WASD"), ("Hit: hold, let go in the green", "Space"), ("Aim", "Arrows"), ("Sprint", "Shift"), ("Partner to the net / back", "E / Q"), ("Lob / smash", "L / I"), ("Bandeja / bajada", "B / N"), ("Backhand / forehand", "J / K") }, 0); Table(p, "The rules in short", new List<(string, string)> { ("The ball may bounce once at most", "Floor"), ("Allowed after a bounce on your side", "Walls"), ("Straight into their wall is out", "Hit"), ("Diagonal, below the waist", "Serve"), ("Change after odd games", "Ends") }, 400, 1, 2); }, new Row("Start the tutorial", () => Enter(() => { lesson = 0; Lesson(); }), "Learn while you play", true), new Row("Back", MainPage));
         }
-        void CreditsPage() { Stand(0, Profile.Player); Page("קרדיטים", "", MainPage, 0, p => { Table(p, "מקורות ורישיונות", new List<(string, string)> { ("Motion", "100STYLE, Mason et al. 2022 (CC BY 4.0)"), ("Heads", "ICT-FaceKit, USC (MIT)"), ("Fonts", "Inter, Noto Sans Hebrew (OFL 1.1)"), ("Music, sound, venues", "Made for this game") }); }, new Row("חזרה", MainPage)); }
+        void CreditsPage() { Stand(0, Profile.Player); Page("Credits", "", MainPage, 0, p => { Table(p, "Sources and licenses", new List<(string, string)> { ("Motion", "100STYLE, Mason et al. 2022 (CC BY 4.0)"), ("Heads", "ICT-FaceKit, USC (MIT)"), ("Fonts", "Inter, Noto Sans Hebrew (OFL 1.1)"), ("Music, sound, venues", "Made for this game") }, 0, 0); }, new Row("Back", MainPage)); }
 
         /// <summary>Card with a heading and rows of label and value.</summary>
-        static void Table(RectTransform p, string head, List<(string, string)> rows, float up = 0)
+        void Table(RectTransform p, string head, List<(string, string)> rows, float up = 0, int slot = -1, int of = 1)
         {
-            const float h = 40; var b = Ui.Box(p, "Card", Vector2.zero, new Vector2(0, up), new Vector2(640, 76 + rows.Count * h), Ui.Panel); Ui.Label(b.transform, head, 28, Ui.Accent, TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(-26, -12), new Vector2(580, 44), true);
-            for (int i = 0; i < rows.Count; i++) { float y = -60 - i * h; Ui.Label(b.transform, rows[i].Item1, 22, Ui.Soft, TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(-26, y), new Vector2(400, h)); Ui.Label(b.transform, rows[i].Item2, rows[i].Item2.Length > 24 ? 18 : 23, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(26, y), new Vector2(400, h), true); }
+            if (Ui.Touch)
+            {   // large print; slot >= 0 puts the table under the heading, otherwise it goes below the list, or into the lower right corner when there is no room
+                bool top = slot >= 0; float room = menu.High - menu.Bottom - 48, high = top ? 60 : Mathf.Min(50, (room - 84) / rows.Count); bool under = !top && high >= 40; if (!top && !under) high = 50; float wide = top ? Mathf.Min(of == 1 ? 1060 : 860, (menu.SheetWidth - (of - 1) * 20) / of) : under ? 720 : 600, tall = 84 + rows.Count * high; var c = Ui.Box(top || under ? menu.Sheet : p, "Card", top || under ? new Vector2(0, 1) : new Vector2(1, 0), top ? new Vector2(slot * (wide + 20), -156) : under ? new Vector2(0, tall + 28 - menu.High) : Vector2.zero, new Vector2(wide, tall), Ui.Panel);
+                Ui.Label(c.transform, head, 34, Ui.Accent, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(28, -14), new Vector2(wide - 56, 48), true);
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    float y = -68 - i * high; int size = top ? 29 : 26; var a = Ui.Label(c.transform, rows[i].Item1, size, Ui.Soft, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(28, y), new Vector2(wide * .6f, high)); var b2 = Ui.Label(c.transform, rows[i].Item2, size, Color.white, TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(-28, y), new Vector2(wide * .6f, high), true);
+                    float need = a.preferredWidth + b2.preferredWidth + 24; if (need > wide - 56) a.fontSize = b2.fontSize = Mathf.Max(17, (int)(size * (wide - 56) / need));
+                }
+                return;
+            }
+            const float h = 40; var b = Ui.Box(p, "Card", new Vector2(1, 0), new Vector2(0, up), new Vector2(640, 76 + rows.Count * h), Ui.Panel); Ui.Label(b.transform, head, 28, Ui.Accent, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(26, -12), new Vector2(580, 44), true);
+            for (int i = 0; i < rows.Count; i++) { float y = -60 - i * h; Ui.Label(b.transform, rows[i].Item1, 22, Ui.Soft, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(26, y), new Vector2(400, h)); Ui.Label(b.transform, rows[i].Item2, rows[i].Item2.Length > 24 ? 18 : 23, Color.white, TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(-26, y), new Vector2(400, h), true); }
         }
 
         // ---------------------------------------------------------------- after a match
         void Results()
         {
-            bool won = sim.Score.Winner == 0; var m = sim; mode = Mode.Results; hud.ShowPlay(false); hud.Hint(""); replay.Clear(); Profile.Record(m, won); int st = Mathf.Max(0, Profile.Cup); champion = false; string head = won ? "ניצחון!" : "הפסד", under = "";
+            bool won = sim.Score.Winner == 0; var m = sim; mode = Mode.Results; hud.ShowPlay(false); hud.Hint(""); replay.Clear(); Profile.Record(m, won); int st = Mathf.Max(0, Profile.Cup); champion = false; string head = won ? "You won!" : "You lost", under = "";
             foreach (var f in m.Score.Finished) under += (under.Length > 0 ? ",  " : "") + f.a + ":" + f.b; var rows = new List<Row>();
             if (cupMatch)
             {
-                if (won) { if (st >= 2) { champion = true; Profile.Titles++; Profile.Cup = -1; head = "אלופי הטורניר!"; } else { Profile.Cup = st + 1; under = "עליתם אל " + Profile.Stages[st + 1] + "   " + under; rows.Add(new Row("אל " + Profile.Stages[st + 1], () => Launch(true), Venue.Names[Profile.StageVenue[st + 1]], true)); } } else rows.Add(new Row("ניסיון נוסף", () => Launch(true), "השלב נשאר פתוח", true));
+                if (won) { if (st >= 2) { champion = true; Profile.Titles++; Profile.Cup = -1; head = "Tournament champions!"; } else { Profile.Cup = st + 1; under = "You reached the " + Profile.Stages[st + 1] + "   " + under; rows.Add(new Row("Play the " + Profile.Stages[st + 1], () => Launch(true), Venue.Names[Profile.StageVenue[st + 1]], true)); } } else rows.Add(new Row("Try again", () => Launch(true), "The round stays open", true));
             }
-            else rows.Add(new Row("משחק חוזר", () => Launch(false), "", true)); rows.Add(new Row("תפריט ראשי", ToMenu)); Profile.Save();
+            else rows.Add(new Row("Rematch", () => Launch(false), "", true)); rows.Add(new Row("Main menu", ToMenu)); Profile.Save();
             cheering = won; Stand(1, Profile.Player, Profile.Partner); if (won) fx.Confetti(new Vector3(0, 0, -11), champion ? 9 : 4); sfx.Music(2); crowd.React(won ? .8f : .3f); if (champion) sfx.Sting(1);
-            string P(int[] a) => a[0] + " : " + a[1]; Page(head, under, ToMenu, 0, p => Table(p, "אנחנו מול היריבים", new List<(string, string)> { ("נקודות ניצחון", P(m.Winners)), ("טעויות", P(m.Errors)), ("חבטות ליד הרשת", P(m.AtNet)), ("הנקודה הארוכה", m.LongestRally + " חבטות"), ("החבטה המהירה", Mathf.RoundToInt(m.FastestKmh) + " קמ״ש") }), rows.ToArray());
+            string P(int[] a) => a[0] + " : " + a[1]; Page(head, under, ToMenu, 0, p => Table(p, "Us against them", new List<(string, string)> { ("Winners", P(m.Winners)), ("Errors", P(m.Errors)), ("Shots at the net", P(m.AtNet)), ("Longest rally", m.LongestRally + " shots"), ("Fastest shot", Mathf.RoundToInt(m.FastestKmh) + " km/h") }), rows.ToArray());
         }
 
         // ---------------------------------------------------------------- practice results, tutorial and target challenge
         const int TargetBalls = 20;
-        static readonly (string head, string text, Drill drill, int goal)[] Lessons = { ("צעד 1: תנועה", "רוצו במגרש עם {move}", Drill.Ground, 0), ("צעד 2: חבטה", "כשהכדור מתקרב החזיקו {hit}, ושחררו בירוק", Drill.Ground, 3), ("צעד 3: כיוון", "בזמן ההחזקה כוונו עם {aim} אל העיגול", Drill.Targets, 2), ("צעד 4: הנחתה", "כדור גבוה: החזיקו {smash} ושחררו כשהוא יורד", Drill.Smash, 2), ("צעד 5: בנדחה", "חבטה רכה מעל הראש: החזיקו {bandeja}", Drill.Bandeja, 2) };
+        static readonly (string head, string text, Drill drill, int goal)[] Lessons = { ("Step 1: Move", "Run around the court with {move}", Drill.Ground, 0), ("Step 2: Hit", "When the ball comes, hold {hit} and let go in the green", Drill.Ground, 3), ("Step 3: Aim", "While holding, aim at the circle with {aim}", Drill.Targets, 2), ("Step 4: Smash", "High ball: hold {smash}, let go as it drops", Drill.Smash, 2), ("Step 5: Bandeja", "A soft overhead: hold {bandeja}", Drill.Bandeja, 2) };
         /// <summary>Puts the names of the keys, buttons or touch controls in use into a text.</summary>
-        string Say(string s) { bool t = touch.On || Application.isMobilePlatform, p = padUsed; return s.Replace("{move}", t || p ? "המוט השמאלי" : "WASD").Replace("{hit}", t ? "חבטה" : p ? "A" : "רווח").Replace("{aim}", t || p ? "המוט השמאלי" : "החצים").Replace("{smash}", t ? "הנחתה" : p ? "B" : "I").Replace("{bandeja}", t ? "חבטה" : p ? "X" : "B").Replace("{bajada}", t ? "חבטה" : p ? "RT" : "N"); }
+        string Say(string s) { bool t = touch.On || Application.isMobilePlatform, p = padUsed; return s.Replace("{move}", t || p ? "the left stick" : Profile.Web ? "the arrows" : "WASD").Replace("{hit}", t ? "Hit" : p || Profile.Web ? "A" : "Space").Replace("{aim}", t || p ? "the left stick" : "the arrows").Replace("{smash}", t ? "Smash" : p ? "B" : Profile.Web ? "D" : "I").Replace("{bandeja}", t ? "Hit" : p ? "X" : "B").Replace("{bajada}", t ? "Hit" : p ? "RT" : "N"); }
         void Lesson() { var l = Lessons[lesson]; StartDrill(l.drill); walked = 0; walkedFrom = me.Pos; Card(); hud.Say(l.head, Say(l.text), 4); }
         void Card()
         {
             if (sim.Drill == Drill.None) return;
             if (lesson >= 0) { var l = Lessons[lesson]; hud.DrillCard(l.head, Say(l.text), l.goal == 0 ? "" : sim.DrillGood + " / " + l.goal); }
-            else if (sim.Drill == Drill.Targets) hud.DrillCard(Hud.DrillNames[(int)sim.Drill], $"נשארו {TargetBalls - sim.DrillTries} כדורים, שיא {Profile.BestTargets}", targetScore + " נק׳"); else hud.DrillCard(Hud.DrillNames[(int)sim.Drill], Say(DrillHelp[(int)sim.Drill]), sim.DrillGood + " / " + sim.DrillTries);
+            else if (sim.Drill == Drill.Targets) hud.DrillCard(Hud.DrillNames[(int)sim.Drill], $"{TargetBalls - sim.DrillTries} balls left, best {Profile.BestTargets}", targetScore + " pts"); else hud.DrillCard(Hud.DrillNames[(int)sim.Drill], Say(DrillHelp[(int)sim.Drill]), sim.DrillGood + " / " + sim.DrillTries);
         }
         void Drilled(MatchSim.DrillResult d)
         {
             int p = 0; if (sim.Drill == Drill.Targets && d.Good) { float off = Vector3.Distance(new Vector3(d.Landing.x, 0, d.Landing.z), sim.Target); p = off < .45f ? 3 : off < .9f ? 2 : 1; targetScore += p; }
-            string side = d.Landing.x < -1.2f ? "שמאל" : d.Landing.x > 1.2f ? "ימין" : "מרכז"; if (d.Hit) hud.Say(d.Good ? p == 3 ? "בול!" : "מצוין" : "עוד פעם", p > 0 ? "+" + p + " נקודות" : d.Landing.z > 0 ? $"{Mathf.RoundToInt(d.Kmh)} קמ״ש, נחיתה בצד {side}" : "הכדור לא נחת במגרש היריב", 1.5f, d.Good); else if (d.Miss != Miss.None) hud.Missed(d.Miss);
+            string side = d.Landing.x < -1.2f ? "left" : d.Landing.x > 1.2f ? "right" : "middle"; if (d.Hit) hud.Say(d.Good ? p == 3 ? "Bullseye!" : "Great" : "Again", p > 0 ? "+" + p + " points" : d.Landing.z > 0 ? $"{Mathf.RoundToInt(d.Kmh)} km/h, landed {side}" : "The ball did not land in their court", 1.5f, d.Good); else if (d.Miss != Miss.None) hud.Missed(d.Miss);
             if (d.Good) { sfx.Point(true); crowd.React(.2f); } Card();
             if (lesson >= 0 && Lessons[lesson].goal > 0 && sim.DrillGood >= Lessons[lesson].goal) StartCoroutine(NextLesson());
             else if (lesson < 0 && sim.Drill == Drill.Targets && sim.DrillTries >= TargetBalls) StartCoroutine(Through(TargetResults));
@@ -162,32 +225,35 @@ namespace Padel
         {
             var from = sim; yield return new WaitForSeconds(.9f); if (sim != from || lesson < 0) yield break; lesson++;
             if (lesson < Lessons.Length) { while (paused) yield return null; if (sim == from && lesson >= 0) { sfx.Click(2); Lesson(); } }
-            else { Profile.Taught = true; Profile.Save(); hud.Say("סיימת את ההדרכה!", "אפשר לצאת למשחק ראשון", 3); fx.Confetti(new Vector3(0, 1.5f, -4), 2.5f); sfx.Sting(1); lesson = -1; yield return new WaitForSeconds(3.2f); if (sim == from) { if (saved != null) EndDrill(); else ToMenu(); } }
+            else { Profile.Taught = true; Profile.Save(); hud.Say("Tutorial complete!", "You are ready for your first match", 3); fx.Confetti(new Vector3(0, 1.5f, -4), 2.5f); sfx.Sting(1); lesson = -1; yield return new WaitForSeconds(3.2f); if (sim == from) { if (saved != null) EndDrill(); else ToMenu(); } }
         }
-        void LessonWalk() { if (lesson != 0 || sim.Drill != Drill.Ground || paused) return; float d = (me.Pos - walkedFrom).magnitude; walkedFrom = me.Pos; bool was = walked < 9; if (d < 1) walked += d; if (was && walked >= 9) { hud.Say("יופי", "", 1.2f); StartCoroutine(NextLesson()); } }
+        void LessonWalk() { if (lesson != 0 || sim.Drill != Drill.Ground || paused) return; float d = (me.Pos - walkedFrom).magnitude; walkedFrom = me.Pos; bool was = walked < 9; if (d < 1) walked += d; if (was && walked >= 9) { hud.Say("Nice", "", 1.2f); StartCoroutine(NextLesson()); } }
         void TargetResults()
         {
             bool best = targetScore > Profile.BestTargets; int good = sim.DrillGood; if (best) { Profile.BestTargets = targetScore; Profile.Save(); fx.Confetti(new Vector3(0, 0, -11), 4); } mode = Mode.Results; hud.ShowPlay(false); hud.Hint(""); cheering = best; Stand(0, Profile.Player); sfx.Music(2); sfx.Sting(best ? 1 : 0); int sc = targetScore;
-            var r = new List<Row> { new Row("עוד סיבוב", () => Enter(() => StartDrill(Drill.Targets)), "", true) }; if (saved != null) r.Add(new Row("חזרה למשחק השמור", () => Go(() => { ClearStand(); mode = Mode.Play; hud.ShowPlay(true); menu.Close(); venue.Focus(0); EndDrill(); Hints(); }))); r.Add(new Row("תפריט ראשי", ToMenu));
-            Page(best ? "שיא חדש!" : "סוף האתגר", "", ToMenu, 0, p => Table(p, "אתגר מטרות", new List<(string, string)> { ("ניקוד", sc.ToString()), ("פגיעות", good + " מתוך " + TargetBalls), ("שיא", Profile.BestTargets.ToString()) }), r.ToArray());
+            var r = new List<Row> { new Row("One more round", () => Enter(() => StartDrill(Drill.Targets)), "", true) }; if (saved != null) r.Add(new Row("Back to the saved match", () => Go(() => { ClearStand(); mode = Mode.Play; hud.ShowPlay(true); menu.Close(); venue.Focus(0); EndDrill(); Hints(); }))); r.Add(new Row("Main menu", ToMenu));
+            Page(best ? "New record!" : "Challenge over", "", ToMenu, 0, p => Table(p, "Target challenge", new List<(string, string)> { ("Score", sc.ToString()), ("Hits", good + " of " + TargetBalls), ("Best", Profile.BestTargets.ToString()) }), r.ToArray());
         }
 
         // ---------------------------------------------------------------- characters standing in front of the menu camera
-        readonly List<CharacterView> stand = new List<CharacterView>(); string standKey = ""; int shot; float shotAge, standAge;
+        readonly List<CharacterView> stand = new List<CharacterView>(); string standKey = ""; int shot; float shotAge, standAge, nextGesture; static readonly Gesture[] Idles = { Gesture.Strings, Gesture.Wipe, Gesture.Pump, Gesture.Nod };
         void ClearStand() { foreach (var v in stand) Destroy(v.gameObject); stand.Clear(); standKey = ""; fill.enabled = false; if (cupObject) cupObject.SetActive(false); }
-        /// <summary>kind: 0 one player from the waist up, 1 a pair, 2 whole body, -1 nobody.</summary>
+        /// <summary>kind: 0 one player from the waist up, 1 a pair, 2 whole body, 3 all four beside each other, -1 nobody.</summary>
         void Stand(int kind, params int[] list)
         {
-            string key = string.Join(",", list); shot = kind; if (key == standKey && (list.Length > 0) == stand.Count > 0) return; ClearStand(); standKey = key; standAge = 0;
-            for (int i = 0; i < list.Length; i++) { float x = list.Length == 1 ? 0 : i == 0 ? -.36f : .36f; var v = Instantiate(characterPrefabs[list[i]], new Vector3(x, 0, -12), Quaternion.Euler(0, 180 - x * 22, 0)).GetComponent<CharacterView>(); v.name = "Portrait " + (list[i] + 1); v.Dress(list[i], Profile.Kit(list[i]), venue); stand.Add(v); }
+            string key = string.Join(",", list); shot = kind; if (key == standKey && (list.Length > 0) == stand.Count > 0) return; ClearStand(); standKey = key; standAge = 0; nextGesture = 3.5f;
+            for (int i = 0; i < list.Length; i++) { float x = list.Length == 1 ? 0 : list.Length == 4 ? Lobby[i] : i == 0 ? -.36f : .36f; var v = Instantiate(characterPrefabs[list[i]], new Vector3(x, 0, -12), Quaternion.Euler(0, 180 - x * (list.Length == 4 ? 5 : 22), 0)).GetComponent<CharacterView>(); v.name = "Portrait " + (list[i] + 1); v.Dress(list[i], Profile.Kit(list[i]), venue); stand.Add(v); }
         }
+        static readonly float[] Lobby = { -2.05f, -.95f, .95f, 2.05f };
+        float near;   // in the lobby nothing between the camera and the four players is drawn: plants and parasols stand there
         void Stage(float dt)
         {
             standAge += dt; shotAge += dt; float t = Time.time, top = 1.72f; if (stand.Count > 0) { top = 0; foreach (var v in stand) top = Mathf.Max(top, v.HeadRest); }
-            float D = shot == 0 ? 2.7f : shot == 1 ? 3.7f : 5.4f, y = shot == 0 ? top - .20f : shot == 1 ? top - .30f : .98f; if (shot < 0) { D = 8; y = 1.9f; } float w = .788f * D * cam.aspect / 1.778f; var pos = new Vector3(w * .19f + Mathf.Sin(t * .35f) * .05f, y + Mathf.Sin(t * .27f) * .02f, -12 - D); if (cheering && shot == 1) pos.y -= .02f;
-            for (int i = 0; i < stand.Count; i++) { var v = stand[i]; v.Pose(dt, cheering || standAge % 8 > .4f && standAge % 8 < 3f, pos, cheering, i, stand.Count > 1 ? stand[1 - i] : null); if (shot == 2) v.transform.rotation = Quaternion.Euler(0, 180 + Mathf.Sin(standAge * .45f) * 38, 0); }
-            cam.transform.position = pos; cam.transform.rotation = Quaternion.Euler(shot < 0 ? -2 : 1.5f, 0, 0); cam.fieldOfView = 25; camPos = pos; camLook = pos + Vector3.forward * 8; venue.Focus(D);
-            fill.enabled = true; fill.transform.position = new Vector3(-1.0f, top + .45f, -13.9f); fill.intensity = venue.Now == Venue.Beach ? 1.2f : venue.Now == Venue.Roof ? 5.5f : 4.2f; fill.color = venue.Now == Venue.Roof ? new Color(1, .86f, .74f) : new Color(1, .95f, .88f);
+            float lens = 25, D = shot == 0 ? 2.7f : shot == 1 ? 3.7f : 5.4f, y = shot == 0 ? top - .20f : shot == 1 ? top - .30f : .98f; if (shot < 0) { D = 8; y = 1.9f; } if (shot == 3) { float tall = top + .24f, H = menu.High, room = H - Menu.LobbyLow - Menu.LobbyHigh, all = Mathf.Max(tall * H / room, 5.7f / cam.aspect); D = Mathf.Min(7.4f, all / (2 * Mathf.Tan(12.5f * Mathf.Deg2Rad))); lens = 2 * Mathf.Atan(all / (2 * D)) * Mathf.Rad2Deg; y = all * (.5f - (Menu.LobbyLow + (room - tall / all * H) * .4f) / H); } float w = .788f * D * cam.aspect / 1.778f; var pos = new Vector3((shot == 3 ? 0 : -w * (Ui.Touch ? .27f : .19f)) + Mathf.Sin(t * .35f) * .05f, y + Mathf.Sin(t * .27f) * .02f, -12 - D); if (cheering && shot == 1) pos.y -= .02f;
+            for (int i = 0; i < stand.Count; i++) { var v = stand[i]; v.Pose(dt, cheering || standAge % 8 > .4f && standAge % 8 < 3f, pos, cheering, i, stand.Count > 1 ? stand[i ^ 1] : null); if (shot == 2) v.transform.rotation = Quaternion.Euler(0, 180 + Mathf.Sin(standAge * .45f) * 38, 0); }
+            if (!cheering && stand.Count > 0 && standAge > nextGesture) { nextGesture = standAge + UnityEngine.Random.Range(5f, 9f); int one = UnityEngine.Random.Range(0, stand.Count); stand[one].Play(Idles[UnityEngine.Random.Range(0, stand.Count > 1 ? 4 : 3)], stand.Count > 1 ? stand[one ^ 1] : null); }
+            cam.transform.position = pos; cam.transform.rotation = Quaternion.Euler(shot < 0 ? -2 : shot == 3 ? 0 : 1.5f, 0, 0); cam.fieldOfView = lens; if (near == 0) near = cam.nearClipPlane; cam.nearClipPlane = shot == 3 ? 2.5f : near; camPos = pos; camLook = pos + Vector3.forward * 8; venue.Focus(D);
+            fill.enabled = true; fill.transform.position = new Vector3(-1.0f, top + .45f, -13.9f); fill.intensity = venue.Now == Venue.Beach ? 1.2f : venue.Now == Venue.Roof ? 5.5f : 4.2f; fill.color = venue.Now == Venue.Roof ? new Color(1, .86f, .74f) : new Color(1, .95f, .88f); fill.range = 7; if (shot == 3) { fill.transform.position = new Vector3(-.4f, 2.5f, -15.6f); fill.range = 11; fill.intensity *= 2.6f; }
             if (champion) { if (!cupObject) MakeCup(); cupObject.SetActive(true); cupObject.transform.position = new Vector3(0, top - .60f, -12.75f); cupObject.transform.rotation = Quaternion.Euler(0, t * 30, 0); } else if (cupObject) cupObject.SetActive(false);
         }
         void MakeCup()

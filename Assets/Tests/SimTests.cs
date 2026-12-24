@@ -94,4 +94,22 @@ public class SimTests
         var m = new MatchSim(0, 5, true, Drill.Bandeja); Miss why = Miss.None; int hits = 0; m.OnMiss += (p, x) => why = x; m.OnHit += (p, s) => { if (p.Index == 0) hits++; }; while (m.Phase != Phase.Rally) m.Tick(1 / 60f); m.Tick(.05f);
         m.Feed(0, new PlayerInput { Press = true, Ask = Ask.Bandeja }); m.Tick(1 / 60f); m.Feed(0, new PlayerInput { Release = true }); for (int i = 0; i < 40; i++) { m.Tick(1 / 60f); m.Feed(0, new PlayerInput()); } Assert.AreEqual(Miss.TooEarly, why); Assert.AreEqual(0, hits);
     }
+
+    /// <summary>A person who never presses the button during a rally: the share of reachable balls that still come back.</summary>
+    static float Lazy(float forgive)
+    {
+        int chances = 0, back = 0;
+        for (int seed = 1; seed <= 4; seed++)
+        {
+            var m = new MatchSim(0, seed, true) { Difficulty = .5f, Forgive = forgive }; var p = m.Players[0]; bool chance = false; float wait = 0; int step = 0;
+            m.OnHit += (h, s) => { if (h == p) { if (chance) { chances++; back++; } chance = false; } else if (h.Team == 0) chance = false; }; m.OnPoint += (t, r, g) => { if (chance) chances++; chance = false; };
+            for (int k = 0; k < 60 * 240 && m.Phase != Phase.MatchOver; k++)
+            {
+                var i = new PlayerInput(); if (m.Phase == Phase.PreServe && m.Server == p) { wait += 1 / 60f; if (step == 0 && wait > .1f) { i.Press = true; step = 1; wait = 0; } else if (step == 1 && wait > .38f) { i.Release = true; step = 0; wait = -3; } }
+                if (m.Phase == Phase.Rally && m.HitTeam == 1 && p.Plan.Valid && p.Plan.Reachable) chance = true; m.Feed(0, i); m.Tick(1 / 60f);
+            }
+        }
+        Assert.Greater(chances, 10); return back / (float)chances;
+    }
+    [Test] public void WithoutAPressTheBallIsLost() { Assert.AreEqual(0, Lazy(1)); Assert.AreEqual(0, Lazy(0)); }
 }

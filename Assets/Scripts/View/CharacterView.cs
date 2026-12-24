@@ -11,7 +11,7 @@ namespace Padel
 
     /// <summary>Drives one imported character from its Athlete. Legs follow measured motion-capture cycles that are
     /// matched to the real ground speed; strokes and gestures play on the upper body while the legs keep moving.</summary>
-    public class CharacterView : MonoBehaviour
+    public partial class CharacterView : MonoBehaviour
     {
         public AnimationClip[] clips;             // filled by the project setup, looked up by name
         public float[] strides;                   // metres per full cycle for Walk..Right, filled by the project setup
@@ -38,6 +38,7 @@ namespace Padel
 
         void Awake()
         {
+            beat = UnityEngine.Random.value * 6;
             var bones = new Dictionary<string, Transform>();
             foreach (var t in GetComponentsInChildren<Transform>()) { int c = t.name.LastIndexOf(':'); bones[c >= 0 ? t.name.Substring(c + 1) : t.name] = t; }
             Transform B(string n) => bones.TryGetValue(n, out var t) ? t : throw new Exception($"{name}: bone {n} is missing");
@@ -48,6 +49,7 @@ namespace Padel
             eyeFwdL = Quaternion.Inverse(eyeL.rotation) * transform.rotation; eyeFwdR = Quaternion.Inverse(eyeR.rotation) * transform.rotation; eyeRestL = eyeL.localRotation; eyeRestR = eyeR.localRotation;
             foreach (var s in GetComponentsInChildren<SkinnedMeshRenderer>())
             {
+                if (s.name.StartsWith("Sides") || s.name.StartsWith("Beard") || s.name.StartsWith("Brows") || s.name.StartsWith("Lash") || s.name.StartsWith("Baby")) { fine.Add(s); s.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
                 s.updateWhenOffscreen = false; s.localBounds = new Bounds(s.localBounds.center, Vector3.one * 4f); if (s.sharedMesh.blendShapeCount == 0) continue;
                 var f = new Face_ { r = s, full = s.sharedMesh.GetBlendShapeFrameWeight(0, 0) }; for (int i = 0; i < 5; i++) f.id[i] = s.sharedMesh.GetBlendShapeIndex(Shapes[i]); if (f.id[0] >= 0) faces.Add(f);
             }
@@ -60,9 +62,17 @@ namespace Padel
                 length[i] = clip.length; play[i] = AnimationClipPlayable.Create(graph, clip); play[i].SetApplyFootIK(false); graph.Connect(play[i], 0, mixer, i);
             }
             AnimationPlayableOutput.Create(graph, "out", anim).SetSourcePlayable(mixer); graph.Play();
-            phase = UnityEngine.Random.value; time[0] = time[1] = UnityEngine.Random.value * 2; loco[0] = 1; Evaluate(loco); HeadRest = Head.position.y - transform.position.y + .08f;
+            phase = UnityEngine.Random.value; time[0] = time[1] = UnityEngine.Random.value * 2; loco[0] = 1; Evaluate(loco); HeadRest = Head.position.y - transform.position.y + .08f; toeRest[0] = legs[3].position.y - transform.position.y; toeRest[1] = legs[7].position.y - transform.position.y; MeasureGait();
         }
         void OnDestroy() { if (graph.IsValid()) graph.Destroy(); }
+        /// <summary>The cameras of the game. Single hairs (beard, brows, lashes, clipped sides) are drawn only when one of them is close enough to show them; the skin under them has the same colour.</summary>
+        [Serializable] public class Swap { public SkinnedMeshRenderer r; public Mesh near, far; } public Swap[] swaps = new Swap[0];   // finer body and clothes for close views
+        public static Camera[] Eyes; readonly List<Renderer> fine = new List<Renderer>(); bool fineOn = true;
+        void LateUpdate()
+        {
+            if (Eyes == null || fine.Count == 0) return; bool on = false; foreach (var e in Eyes) if (e && e.isActiveAndEnabled && (e.transform.position - Head.position).magnitude * Mathf.Tan(e.fieldOfView * .5f * Mathf.Deg2Rad) < (fineOn ? 3.3f : 3.0f)) on = true;
+            if (on != fineOn) { fineOn = on; foreach (var r in fine) r.enabled = on; foreach (var s in swaps) if (s.r) s.r.sharedMesh = on ? s.near : s.far; }
+        }
 
         void Evaluate(float[] w)
         {
@@ -133,11 +143,11 @@ namespace Padel
         float cheering; int lastBeat = -1;
         static int Clip(Swing s) => (int)C.Forehand + (int)s - 1;
 
-        public void Play(Gesture g, CharacterView partner = null, float delay = 0) { if (g == Gesture.Split) { gesture = g; gestureTime = 0; return; } react = g; if (g != Gesture.None) { shown = g; reactAge = -delay; mateView = partner; } }
+        public void Play(Gesture g, CharacterView partner = null, float delay = 0) { if (g == Gesture.Split) { gesture = g; gestureTime = 0; return; } react = g; if (g != Gesture.None) { shown = g; reactAge = -delay; mateView = partner; sideSet = false; } }
         public bool Busy => react != Gesture.None;
 
         // ---- small reactions between points: the hands are led along short paths while the legs keep doing their work
-        Gesture react, shown; float reactAge, reactShow; CharacterView mateView; Vector3 acc, lastVel; float leanX, leanZ;
+        bool sideSet, sideLeft; Gesture react, shown; float reactAge, reactShow; CharacterView mateView; Vector3 acc, lastVel; float leanX, leanZ;
         static float Length(Gesture g) => g switch { Gesture.Clap => 1.7f, Gesture.Pump => 1.0f, Gesture.Nod => 1.2f, Gesture.Tap => 1.2f, Gesture.Strings => 1.9f, Gesture.Wipe => 1.4f, Gesture.Hips => 1.7f, Gesture.Sorry => 1.2f, _ => 0 };
         static float Ease(float a, float b, float t) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, t));
         void React(float dt, bool free)
@@ -159,7 +169,7 @@ namespace Padel
                 case Gesture.Pump: { float pull = Ease(.10f, .30f, t) - .35f * Ease(.42f, .6f, t) + .35f * Ease(.6f, .74f, t); Hand(armL, foreL, LeftHand, Vector3.Lerp(At(-.17f, 1.42f, .36f), At(-.25f, 1.22f, .20f), pull), w, -right - transform.forward); break; }
                 case Gesture.Nod:
                 {
-                    bool left = to.x < .15f; var side = new Vector3(left ? Mathf.Min(to.x, -.25f) : Mathf.Max(to.x, .25f), 0, Mathf.Max(to.z, .35f)).normalized; float give = .36f + .10f * Ease(.1f, .4f, t);
+                    if (!sideSet) { sideSet = true; sideLeft = to.x < .15f; } bool left = sideLeft; var side = new Vector3(left ? Mathf.Min(to.x, -.25f) : Mathf.Max(to.x, .25f), 0, Mathf.Max(to.z, .35f)).normalized; float give = .36f + .10f * Ease(.1f, .4f, t);
                     if (left) Hand(armL, foreL, LeftHand, At(-.17f + side.x * give, 1.28f, side.z * give), w, -right); else { Hand(upper, fore, hand, At(.17f + side.x * give, 1.18f, side.z * give), w, right); Point(side.x * right + side.z * transform.forward + transform.up * .5f, w); } break;
                 }
                 case Gesture.Tap:
@@ -192,19 +202,25 @@ namespace Padel
 
         public void Render(Athlete a, MatchSim sim, float dt, Vector3 lookAt, bool relaxed, int feeling)
         {
-            transform.SetPositionAndRotation(a.ViewPos, Quaternion.Euler(0, a.ViewYaw, 0) * Lean(a, dt));
+            transform.SetPositionAndRotation(a.ViewPos, Quaternion.Euler(0, a.ViewYaw, 0) * Lean(a, dt)); viewYaw = a.ViewYaw;
             // ---- legs: directional blend, all cycles share one phase that advances with the distance covered
             var lv = Quaternion.Inverse(transform.rotation) * a.Velocity; vel = Vector2.Lerp(vel, new Vector2(lv.x, lv.z), 1 - Mathf.Exp(-16 * dt)); float speed = vel.magnitude;
+            if (moving <= .02f && speed > .12f) FirstStep();
             moving = Mathf.MoveTowards(moving, Mathf.InverseLerp(.12f, .75f, speed), dt * 6); calm = Mathf.MoveTowards(calm, relaxed ? 1 : 0, dt * 2.5f);
             Array.Clear(loco, 0, N); loco[0] = (1 - moving) * (1 - calm); loco[1] = (1 - moving) * calm; time[0] += dt; time[1] += dt * .8f;
-            float stride = 0;
             if (moving > 0)
             {
                 var d = speed > .01f ? vel / speed : Vector2.up; float f = d.y > 0 ? d.y * d.y : 0, b = d.y < 0 ? d.y * d.y : 0, s = d.x * d.x;
                 float w01 = Mathf.InverseLerp(1.1f, 2.0f, speed), w12 = Mathf.InverseLerp(2.0f, 3.2f, speed), w23 = Mathf.InverseLerp(3.4f, 5f, speed);
                 Put(0, f * (1 - w01)); Put(1, f * w01 * (1 - w12)); Put(2, f * w12 * (1 - w23)); Put(3, f * w23); Put(4, b); Put(5, d.x < 0 ? s : 0); Put(6, d.x > 0 ? s : 0);
-                void Put(int k, float w) { loco[Walk + k] = w * moving; stride += w * strides[k]; }
-                float was = phase; phase += dt * speed / Mathf.Max(.45f, stride); if (Mathf.Floor(was * 2) != Mathf.Floor(phase * 2) && moving > .5f) OnStep?.Invoke(a.Pos, speed); phase = Mathf.Repeat(phase, 1);
+                void Put(int k, float w) => loco[Walk + k] = w * moving;
+            }
+            // gaits flow into each other: the shares follow with a short, smooth delay, and the step length follows the shares
+            float stride = 0, share = 0, ease = dt > 0 ? 1 - Mathf.Exp(-22 * dt) : 0; bool fresh = Time.frameCount - seen > 1; for (int i = 0; i <= (int)C.Right; i++) { if (fresh) flowA[i] = flowB[i] = loco[i]; flowA[i] += (loco[i] - flowA[i]) * ease; flowB[i] += (flowA[i] - flowB[i]) * ease; loco[i] = flowB[i]; if (i >= Walk) { stride += loco[i] * strides[i - Walk]; share += loco[i]; } }
+            if (share > .001f)
+            {
+                stride /= share;
+                cadence = Cadence(speed, stride); phase = Mathf.Repeat(phase + dt * cadence, 1);
             }
 
             // ---- stroke or gesture on top
@@ -219,48 +235,108 @@ namespace Padel
                 top = C.Split; time[(int)top] = gestureTime; gestureTime += dt * 1.25f;
                 if (gestureTime > length[(int)top] - .12f) gesture = Gesture.None;
             }
-            float sum = 0; for (int i = (int)C.Forehand; i < N; i++) { over[i] = Mathf.MoveTowards(over[i], i == (int)top ? 1 : 0, dt / fade); sum += over[i]; }
-            if (sum > 0)
-            {
-                float amount = Mathf.Min(1, sum); Evaluate(loco); Vector3 hp = hips.localPosition; var hr = hips.localRotation; for (int i = 0; i < 8; i++) legRot[i] = legs[i].localRotation;
-                for (int i = 0; i <= (int)C.Right; i++) over[i] = loco[i] * (1 - amount); if (sum > 1) for (int i = (int)C.Forehand; i < N; i++) over[i] /= sum;
-                Evaluate(over);
-                // while running through a shot the legs stay in the running cycle; the chest keeps the stroke's direction
-                legKeep = Mathf.MoveTowards(legKeep, Mathf.InverseLerp(.8f, 2.2f, speed) * (top == C.Smash ? .4f : 1), dt * 7);
-                if (legKeep > 0) { var chest = spine.rotation; hips.localPosition = Vector3.Lerp(hips.localPosition, hp, legKeep); hips.localRotation = Quaternion.Slerp(hips.localRotation, hr, legKeep); for (int i = 0; i < 8; i++) legs[i].localRotation = Quaternion.Slerp(legs[i].localRotation, legRot[i], legKeep); spine.rotation = chest; }
+            {   // the new movement takes over at once; what the body was doing dies away on top of it
+                bool cut = top != lastTop || top != C.Count && time[(int)top] < lastTopTime - .05f; lastTop = top; lastTopTime = top != C.Count ? time[(int)top] : 0;
+                if (top == C.Count) { legKeep = 0; Evaluate(loco); }
+                else
+                {
+                    float keep = Mathf.InverseLerp(.8f, 2.2f, speed) * (top == C.Smash ? .4f : 1); legKeep = cut ? keep : Mathf.MoveTowards(legKeep, keep, dt * 7); Vector3 hp = default; Quaternion hr = default;
+                    if (legKeep > 0) { Evaluate(loco); hp = hips.localPosition; hr = hips.localRotation; for (int i = 0; i < 8; i++) legRot[i] = legs[i].localRotation; }
+                    void Stroke(float at)
+                    {
+                        time[(int)top] = at; Array.Clear(over, 0, N); over[(int)top] = 1; Evaluate(over); over[(int)top] = 0; if (legKeep <= 0) return;
+                        var chest = spine.rotation; hips.localPosition = Vector3.Lerp(hips.localPosition, hp, legKeep); hips.localRotation = Quaternion.Slerp(hips.localRotation, hr, legKeep); for (int i = 0; i < 8; i++) legs[i].localRotation = Quaternion.Slerp(legs[i].localRotation, legRot[i], legKeep); spine.rotation = chest;
+                    }
+                    float at = time[(int)top]; if (a.Swing != Swing.None && a.Swing != Swing.Serve && at < MatchSim.ContactTime[(int)a.Swing] && a.Plan.Valid) { Stroke(MatchSim.ContactTime[(int)a.Swing]); headAt = transform.InverseTransformPoint(Racket.TransformPoint(Sweet)); }
+                    Stroke(at);
+                }
+                Carry(dt, cut, a.Swing != Swing.None ? 19 : top != C.Count ? 14 : 10);
+                // running sideways or back the chest stays open to the ball; breathing is heavier after a long run
+                var to = lookAt - a.ViewPos; float open = top == C.Count && a.Running && !relaxed ? Mathf.Clamp(Mathf.DeltaAngle(a.ViewYaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg) * .38f, -32, 32) * moving : 0; twist = Mathf.Lerp(twist, open, 1 - Mathf.Exp(-9 * dt));
+                tired = Mathf.Clamp01(tired + dt * (speed > 3 ? .16f : -.07f)); breath += dt * Mathf.Lerp(1.7f, 3.9f, tired); float air = Mathf.Sin(breath) * Mathf.Lerp(.5f, 1.5f, tired) * (1 - moving);
+                spine.rotation = Quaternion.AngleAxis(twist, Vector3.up) * Quaternion.AngleAxis(-air, transform.right) * spine.rotation;
             }
-            else { legKeep = 0; Evaluate(loco); }
 
-            float w = 0; bool stroke = a.Swing != Swing.None && a.Swing != Swing.Serve; float gap = stroke ? a.SwingTime - MatchSim.ContactTime[(int)a.Swing] : 9;
+            Jump(a, dt); float w = 0; bool stroke = a.Swing != Swing.None && a.Swing != Swing.Serve; float gap = stroke ? a.SwingTime - MatchSim.ContactTime[(int)a.Swing] : 9;
             if (stroke && a.Plan.Valid) { lastBall = a.Plan.Ball; armedReach = true; }
-            if (!stroke) armedReach = false; if (armedReach) w = Mathf.SmoothStep(1, 0, Mathf.Abs(gap) / .24f);
+            if (armedReach && gap <= .001f) shift = Vector3.ClampMagnitude(lastBall - (transform.TransformPoint(headAt) + Vector3.up * (air - crouch - spring)), .55f);
+            if (!stroke) armedReach = false; if (armedReach) w = Mathf.SmoothStep(1, 0, gap < 0 ? -gap / .26f : gap / .34f);
             reach = Mathf.MoveTowards(reach, w, dt * 14);
             // low balls: bend the knees; planted shoes keep their place on the turf while the hips turn
-            float low = reach > 0 && stroke ? Mathf.Clamp(upper.position.y - (lastBall.y + .55f), 0, MatchSim.KneeBend) * reach : 0; crouch = Mathf.Lerp(crouch, low + (a.Prep > 0 ? .05f * a.Prep : 0) + (relaxed || a.Swing != Swing.None ? 0 : .045f), 1 - Mathf.Exp(-14 * dt)); Feet(dt, speed);
+            float low = reach > 0 && stroke ? Mathf.Clamp(upper.position.y - (lastBall.y + .55f), 0, MatchSim.KneeBend) * reach : 0; crouch = Mathf.Lerp(crouch, low + (a.Prep > 0 ? .05f * a.Prep : 0) + (relaxed || a.Swing != Swing.None ? 0 : .045f) + .07f * Mathf.Clamp01((acc.magnitude - 9) / 14), 1 - Mathf.Exp(-14 * dt)); 
+            // waiting for the ball nobody stands still: the weight goes from foot to foot, a little quicker when the ball comes back
+            alert = Mathf.MoveTowards(alert, sim.Phase == Phase.Rally && a.Swing == Swing.None && speed < .5f ? 1 : 0, dt * 2.5f); beat += dt * (sim.HitTeam != a.Team ? 7.2f : 5.4f); float ready = Mathf.SmoothStep(0, 1, alert); sway = Mathf.Sin(beat) * .026f * ready; bob = (.5f - .5f * Mathf.Cos(beat * 2)) * .018f * ready;
+            legsFree = top == C.Count ? 1 : legKeep; Feet(dt, speed);
             // bring the racket head to the ball around the contact moment
-            if (reach > .01f) Reach(lastBall, reach, dt);
+            if (reach > .01f) Reach(shift * reach);
 
             React(dt, a.Swing == Swing.None && a.Prep <= .02f && sim.Phase != Phase.Rally);
             bool down = react == Gesture.Strings || react == Gesture.Hips; LookAt(react == Gesture.Strings ? Racket.position : react == Gesture.Hips ? a.ViewPos + transform.forward * 1.6f : lookAt, down ? .7f : relaxed ? .6f : .9f, dt);
             bool effort = a.Swing != Swing.None && a.SwingTime > MatchSim.ContactTime[(int)a.Swing] - .22f && a.SwingTime < MatchSim.ContactTime[(int)a.Swing] + .22f;
             if (effort) Mood(dt, 3, a.Swing == Swing.Smash ? 1 : .6f); else if (feeling > 0) Mood(dt, 2, .85f); else if (feeling < 0) Mood(dt, 4, .7f); else Mood(dt, relaxed ? 1 : 4, relaxed ? .1f : .35f);
         }
-        Vector3 lastBall; bool armedReach; float crouch; readonly Foot[] feet = { new Foot(), new Foot() }; Vector3 elbowPole; float poleAge = 9;
-        class Foot { public Vector3 pos; public Quaternion rot; public float hold; public bool on; }
+        Vector3 lastBall, headAt, shift; bool armedReach; float alert, beat, sway, bob; float crouch; readonly Foot[] feet = { new Foot(), new Foot() }; Vector3 elbowPole; float poleAge = 9;
+        class Foot { public Vector3 pos; public Quaternion rot; public float hold; public bool on; public Vector3 off, vel; public Quaternion turn = Quaternion.identity; public bool stepping, spent; }
 
+        // ---- momentum: when the movement changes, every joint continues with the speed it had and settles into the new one
+        C lastTop = C.Count; float lastTopTime, twist, tired, breath, lastDt = 1 / 60f; int seen = -9; bool newRaw;
+        class Joint { public Transform t; public Quaternion was, before, raw; public Vector3 x, v; }
+        Joint[] joints; Vector3 hipWas, hipBefore, hipRaw, hipX, hipV; readonly float[] toeRest = new float[2], flowA = new float[N], flowB = new float[N];
+        static Vector3 Log(Quaternion q) { if (q.w < 0) q = new Quaternion(-q.x, -q.y, -q.z, -q.w); var v = new Vector3(q.x, q.y, q.z); float s = v.magnitude; return s < 1e-6f ? v * 2 : v * (2 * Mathf.Atan2(s, q.w) / s); }
+        static Quaternion Exp(Vector3 v) { float a = v.magnitude; if (a < 1e-6f) return new Quaternion(v.x / 2, v.y / 2, v.z / 2, 1).normalized; v *= Mathf.Sin(a / 2) / a; return new Quaternion(v.x, v.y, v.z, Mathf.Cos(a / 2)); }
+        static void Settle(ref Vector3 x, ref Vector3 v, float w, float dt) { float e = Mathf.Exp(-w * dt); var k = (v + x * w) * dt; x = (x + k) * e; v = (v - k * w) * e; }
+        void Carry(float dt, bool cut, float w)
+        {
+            if (joints == null)
+            {
+                var l = new List<Joint>(); foreach (var t in hips.GetComponentsInChildren<Transform>()) if (t.name.Contains(":") && !t.name.Contains("Eye") || t == hips) l.Add(new Joint { t = t }); joints = l.ToArray();
+            }
+            bool first = Time.frameCount - seen > 1; seen = Time.frameCount; float back = 1 / Mathf.Max(lastDt, .002f), now = 1 / Mathf.Max(dt, .002f); bool step = dt > 0;
+            foreach (var j in joints)
+            {
+                var raw = j.t.localRotation; if (first) { j.x = j.v = Vector3.zero; j.was = j.before = j.raw = raw; continue; }
+                if (cut) { j.v = Vector3.ClampMagnitude(Log(j.was * Quaternion.Inverse(j.before)) * back, 16); j.x = Log(Exp(j.v * dt) * j.was * Quaternion.Inverse(raw)); }
+                else if (step) { if (newRaw) j.v -= Vector3.ClampMagnitude(Log(raw * Quaternion.Inverse(j.raw)) * now, 16); Settle(ref j.x, ref j.v, w, dt); }
+                var o = j.x.sqrMagnitude > 1e-9f ? Exp(j.x) * raw : raw; j.t.localRotation = o; if (step) { j.before = j.was; j.was = o; j.raw = raw; }
+            }
+            var h = hips.localPosition; if (first) { hipX = hipV = Vector3.zero; hipWas = hipBefore = hipRaw = h; }
+            else
+            {
+                if (cut) { hipV = (hipWas - hipBefore) * back; hipX = hipWas + hipV * dt - h; } else if (step) { if (newRaw) hipV -= (h - hipRaw) * now; Settle(ref hipX, ref hipV, w, dt); }
+                hips.localPosition = h + hipX; if (step) { hipBefore = hipWas; hipWas = h + hipX; hipRaw = h; }
+            }
+            if (step) { newRaw = cut && !first; lastDt = dt; }
+        }
+
+        /// <summary>A shoe that carries weight keeps its place on the turf, also while running. When the body has moved or turned
+        /// too far over it, a standing player lifts it and takes a small step.</summary>
+        public readonly Vector3[] RawToe = new Vector3[2]; float viewYaw, legsFree = 1;
         void Feet(float dt, float speed)
         {
-            var pos = new Vector3[2]; var rot = new Quaternion[2]; for (int i = 0; i < 2; i++) { pos[i] = legs[i * 4 + 2].position; rot[i] = legs[i * 4 + 2].rotation; }
-            hips.position += Vector3.down * crouch;
+            float ground = transform.position.y; bool standing = speed < .8f; Vector3 a0 = legs[2].position, a1 = legs[6].position, t0 = legs[3].position, t1 = legs[7].position; Quaternion r0 = legs[2].rotation, r1 = legs[6].rotation;
+            var origin = transform.position; var flat = Quaternion.Euler(0, viewYaw, 0) * Quaternion.Inverse(transform.rotation); Vector3 Flat(Vector3 q) => origin + flat * (q - origin); a0 = Flat(a0); a1 = Flat(a1); t0 = Flat(t0); t1 = Flat(t1); r0 = flat * r0; r1 = flat * r1; bool leaning = Quaternion.Angle(flat, Quaternion.identity) > .05f; RawToe[0] = t0; RawToe[1] = t1;
+            bool go = walking ? speed > .32f && legsFree > .35f : speed > .6f && legsFree > .5f; if (go) { Stride(dt, speed, a0, a1, t0, t1, r0, r1); lastRoot = origin; return; }
+            if (walking) StopStride(r0, r1); sink = Mathf.Lerp(sink, 0, 1 - Mathf.Exp(-12 * dt)); hips.position += Vector3.down * (crouch + sink + spring + bob - air) + transform.right * sway;
             for (int i = 0; i < 2; i++)
             {
-                var f = feet[i]; bool still = speed < .55f && pos[i].y - transform.position.y < .17f;
-                if (still && !f.on && f.hold <= .01f) { f.on = true; f.pos = pos[i]; f.rot = rot[i]; }
-                var off = pos[i] - f.pos; off.y = 0; if (!still || off.magnitude > .17f || Quaternion.Angle(rot[i], f.rot) > 38) f.on = false;       // step out before the leg would twist
-                f.hold = Mathf.MoveTowards(f.hold, f.on ? 1 : 0, dt * (f.on ? 12 : 7));
-                var goal = Vector3.Lerp(pos[i], new Vector3(f.pos.x, pos[i].y, f.pos.z), f.hold); if (f.hold > 0 || crouch > .003f) Leg(i * 4, goal, Quaternion.Slerp(rot[i], f.rot, f.hold * .85f));
+                var f = feet[i]; var other = feet[1 - i]; Vector3 ankle = i == 0 ? a0 : a1, toe = i == 0 ? t0 : t1; var rot = i == 0 ? r0 : r1; bool down = toe.y - ground < toeRest[i] + (standing ? .05f : .03f); if (!down) f.spent = false;
+                if (!f.on && down && !f.spent && !f.stepping) { f.on = true; f.pos = toe + f.off; f.rot = f.turn * rot; }
+                if (f.on)
+                {
+                    var o = f.pos - toe; o.y = 0; var q = f.rot * Quaternion.Inverse(rot); float turn = Quaternion.Angle(q, Quaternion.identity), far = Mathf.Max(o.magnitude / (standing ? .15f : .20f), turn / (standing ? 34f : 24f));
+                    if (!down) f.on = false; else if (far > 1 && (!standing || !other.stepping || far > 1.8f)) { f.on = false; f.spent = true; f.stepping = standing; } else { if (dt > 0) f.vel = Vector3.ClampMagnitude((o - f.off) / dt, 6); f.off = o; f.turn = q; }
+                }
+                if (!f.on) { float k = Mathf.Exp(-(f.stepping ? 15 : 20) * dt); Settle(ref f.off, ref f.vel, f.stepping ? 19 : 24, dt); f.turn = Quaternion.Slerp(Quaternion.identity, f.turn, k); if (f.off.magnitude < .02f && Quaternion.Angle(f.turn, Quaternion.identity) < 5) { f.stepping = false; if (standing) f.spent = false; } }
+                float lift = f.stepping ? Mathf.Min(.07f, f.off.magnitude * .55f + Quaternion.Angle(f.turn, Quaternion.identity) * .0015f) : 0; f.hold = Mathf.Lerp(f.hold, lift, 1 - Mathf.Exp(-30 * dt));
+                // turning happens around the ball of the foot
+                var arm = f.turn * (ankle - toe); var turned = f.turn * rot; if (air > .01f) { var point = Quaternion.AngleAxis(26 * air / Hop, transform.right); arm = point * arm; turned = point * turned; }
+                var at = toe + f.off; at.y = Mathf.Max(at.y, ground + toeRest[i]); var goal = at + arm + Vector3.up * (f.hold + air); goal.y = Mathf.Max(goal.y, ground + ankleRest[i] - .012f); if (leaning || air > 0 || spring > .001f || sink > .001f || toe.y < ground + toeRest[i] || f.off.sqrMagnitude > 1e-7f || f.hold > .001f || crouch > .003f || alert > 0 || Quaternion.Angle(f.turn, Quaternion.identity) > .1f) Leg(i * 4, goal, turned);
             }
         }
+        public string State => $"{lastTop} react {react} {reactShow:F1} reach {reach:F1} feet {feet[0].on}/{feet[1].on} {feet[0].off.magnitude:F2}/{feet[1].off.magnitude:F2} crouch {crouch:F2}";
+        /// <summary>Joints for the motion check: ball of both feet, then the large joints.</summary>
+        public void Probe(Transform[] to, float[] rest) { to[0] = legs[3]; to[1] = legs[7]; to[2] = hips; to[3] = spine; to[4] = upper; to[5] = fore; to[6] = hand; to[7] = armL; to[8] = foreL; to[9] = legs[0]; to[10] = legs[1]; to[11] = legs[4]; to[12] = legs[5]; rest[0] = toeRest[0]; rest[1] = toeRest[1]; }
+
         void Leg(int k, Vector3 goal, Quaternion rot)
         {
             Vector3 s = legs[k].position, e = legs[k + 1].position, h = legs[k + 2].position; float a = Vector3.Distance(s, e), b = Vector3.Distance(e, h), d = Mathf.Clamp(Vector3.Distance(s, goal), Mathf.Abs(a - b) + .02f, (a + b) * .998f);
@@ -268,20 +344,15 @@ namespace Padel
             legs[k].rotation = Quaternion.FromToRotation(e - s, knee - s) * legs[k].rotation; legs[k + 1].rotation = Quaternion.FromToRotation(legs[k + 2].position - legs[k + 1].position, s + dir * d - legs[k + 1].position) * legs[k + 1].rotation; legs[k + 2].rotation = rot;
         }
 
-        // Two-bone reach: moves the hand by the racket-head error, clamped so the arm never overstretches.
-        void Reach(Vector3 ball, float w, float dt)
+        // Two-bone reach: moves the hand and the racket by an offset, clamped so the arm never overstretches.
+        void Reach(Vector3 delta)
         {
-            var head = Racket.TransformPoint(Sweet); var delta = Vector3.ClampMagnitude(ball - head, .55f) * w;
             Vector3 s = upper.position, e = fore.position, h = hand.position, t = h + delta; var keep = hand.rotation;
-            float a = Vector3.Distance(s, e), b = Vector3.Distance(e, h), d = Mathf.Clamp(Vector3.Distance(s, t), Mathf.Abs(a - b) + .02f, (a + b) * .995f);
-            var dir = (t - s).normalized; var pole = Vector3.ProjectOnPlane(e - s, dir); if (pole.sqrMagnitude < 1e-5f) pole = Vector3.ProjectOnPlane(-transform.forward, dir); pole.Normalize();
-            // the elbow keeps its bending side from the previous frame
-            var was = Vector3.ProjectOnPlane(transform.TransformDirection(elbowPole), dir); if (Time.time - poleAge < .1f && was.sqrMagnitude > .01f) pole = Vector3.Slerp(was.normalized, pole, 1 - Mathf.Exp(-22 * dt)); elbowPole = transform.InverseTransformDirection(pole); poleAge = Time.time;
-            float c = Mathf.Clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1);
-            var elbow = s + dir * (a * c) + pole * (a * Mathf.Sqrt(1 - c * c)); var wrist = s + dir * d;
-            upper.rotation = Quaternion.FromToRotation(e - s, elbow - s) * upper.rotation;
-            fore.rotation = Quaternion.FromToRotation(hand.position - fore.position, wrist - fore.position) * fore.rotation;
-            hand.rotation = keep;
+            float a = Vector3.Distance(s, e), b = Vector3.Distance(e, h), d = Mathf.Clamp(Vector3.Distance(s, t), Mathf.Abs(a - b) + .02f, (a + b) * .995f); var dir = (t - s).normalized;
+            // the elbow bends to the side it had; an almost straight arm also remembers the side of the previous frame
+            var pole = Vector3.ProjectOnPlane(Quaternion.FromToRotation(h - s, dir) * (e - s), dir); if (Time.time - poleAge < .1f) pole += Vector3.ProjectOnPlane(transform.TransformDirection(elbowPole), dir) * .05f; if (pole.sqrMagnitude < 1e-7f) pole = Vector3.ProjectOnPlane(-transform.forward, dir); pole.Normalize(); elbowPole = transform.InverseTransformDirection(pole); poleAge = Time.time;
+            float c = Mathf.Clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1); var elbow = s + dir * (a * c) + pole * (a * Mathf.Sqrt(1 - c * c)); var wrist = s + dir * d;
+            upper.rotation = Quaternion.FromToRotation(e - s, elbow - s) * upper.rotation; fore.rotation = Quaternion.FromToRotation(hand.position - fore.position, wrist - fore.position) * fore.rotation; hand.rotation = keep;
         }
     }
 }

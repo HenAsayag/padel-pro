@@ -7,7 +7,7 @@ namespace Padel
     /// <summary>Everything on screen while playing: broadcast scoreboard, announcements, shot meter, drill card, intro cards and fades.</summary>
     public class Hud : MonoBehaviour
     {
-        public static readonly string[] DrillNames = { "", "אימון הנחתה", "אימון בנדחה", "אימון בחאדה", "אימון פור טרס", "אימון חבטות יסוד", "אתגר מטרות" };
+        public static readonly string[] DrillNames = { "", "Smash drill", "Bandeja drill", "Bajada drill", "Por tres drill", "Groundstroke drill", "Target challenge" };
         const float Meter = 340; static readonly Vector2 TR = new Vector2(1, 1), TL = new Vector2(0, 1), Mid = Vector2.one * .5f, Low = new Vector2(.5f, 0), Up = new Vector2(.5f, 1);
         CanvasGroup play, banner, intro; RectTransform board, bannerBox, drill, charge, introTop, introLow; Text[] names = new Text[2], games = new Text[2], points = new Text[2]; readonly Text[,] sets = new Text[2, 2]; readonly RawImage[] faces = new RawImage[4]; Image[] lead = new Image[2]; RectTransform serve;
         Text state, message, sub, hint, chip, drillName, drillScore, drillText, ip1, ip2, iv, ia; Image stateBox, chipBox, fill, green, black, bannerLine; float until = -1, chipUntil, show, chipShow, introShow, fade, fadeGoal; bool introOn; string lastLine;
@@ -16,20 +16,20 @@ namespace Padel
         void Awake()
         {
             Canvas = Ui.Screen("Match canvas", 5); Canvas.transform.SetParent(transform); var root = Full("Play", Canvas.transform); play = root.gameObject.AddComponent<CanvasGroup>();
-            // scoreboard: names on the right, then sets, games and points towards the left
+            // scoreboard: names on the left, then sets, games and points towards the right
             board = Ui.Box(root, "Scoreboard", TR, new Vector2(-28, -26), new Vector2(486, 108), Ui.Panel).rectTransform;
             for (int r = 0; r < 2; r++)
             {
-                float y = -4 - r * 50; lead[r] = Ui.Box(board, "Colour", TR, new Vector2(-6, y - 7), new Vector2(5, 36), r == 0 ? Ui.Accent : Ui.Rival); for (int k = 0; k < 2; k++) faces[r * 2 + k] = Ui.Face(board, null, TR, new Vector2(-18 - k * 34, y - 4), 42, r == 0 ? Ui.Accent : Ui.Rival);
-                names[r] = Ui.Label(board, "", 21, Color.white, TextAnchor.MiddleRight, TR, new Vector2(-102, y), new Vector2(214, 50), true); for (int k = 0; k < 2; k++) sets[r, k] = Ui.Label(board, "", 21, Ui.Soft, TextAnchor.MiddleCenter, TL, new Vector2(126 + (1 - k) * 32, y), new Vector2(30, 50));
-                games[r] = Ui.Label(board, "0", 26, Color.white, TextAnchor.MiddleCenter, TL, new Vector2(80, y), new Vector2(40, 50), true); Ui.Box(board, "Points", TL, new Vector2(8, y - 4), new Vector2(66, 42), r == 0 ? Ui.Accent : new Color(.90f, .93f, .97f)); points[r] = Ui.Label(board, "0", 27, Ui.Ink, TextAnchor.MiddleCenter, TL, new Vector2(8, y - 4), new Vector2(66, 42), true);
+                float y = -4 - r * 50; lead[r] = Ui.Box(board, "Colour", TL, new Vector2(6, y - 7), new Vector2(5, 36), r == 0 ? Ui.Accent : Ui.Rival); for (int k = 0; k < 2; k++) faces[r * 2 + k] = Ui.Face(board, null, TL, new Vector2(17 + k * 43, y - 5), 40, r == 0 ? Ui.Accent : Ui.Rival);
+                names[r] = Ui.Label(board, "", 21, Color.white, TextAnchor.MiddleLeft, TL, new Vector2(122, y), new Vector2(204, 50), true); for (int k = 0; k < 2; k++) sets[r, k] = Ui.Label(board, "", 21, Ui.Soft, TextAnchor.MiddleCenter, TR, new Vector2(-126 - (1 - k) * 32, y), new Vector2(30, 50));
+                games[r] = Ui.Label(board, "0", 26, Color.white, TextAnchor.MiddleCenter, TR, new Vector2(-80, y), new Vector2(40, 50), true); Ui.Box(board, "Points", TR, new Vector2(-8, y - 4), new Vector2(66, 42), r == 0 ? Ui.Accent : new Color(.90f, .93f, .97f)); points[r] = Ui.Label(board, "0", 27, Ui.Ink, TextAnchor.MiddleCenter, TR, new Vector2(-8, y - 4), new Vector2(66, 42), true);
             }
-            serve = Ui.Box(board, "Serve", TR, Vector2.zero, new Vector2(11, 11), Ui.Accent).rectTransform; serve.GetComponent<Image>().sprite = TouchPad.Disc;
-            stateBox = Ui.Box(root, "State", TR, new Vector2(-28, -140), new Vector2(486, 38), new Color(.03f, .05f, .09f, .62f)); state = Ui.Label(stateBox.transform, "", 20, Ui.Soft, TextAnchor.MiddleRight, new Vector2(1, .5f), new Vector2(-16, 0), new Vector2(450, 36));
+            serve = Ui.Box(board, "Serve", TL, Vector2.zero, new Vector2(11, 11), Ui.Accent).rectTransform; serve.GetComponent<Image>().sprite = TouchPad.Disc;
+            stateBox = Ui.Box(root, "State", TR, new Vector2(-28, -140), new Vector2(486, 38), new Color(.055f, .060f, .075f, .62f)); state = Ui.Label(stateBox.transform, "", 20, Ui.Soft, TextAnchor.MiddleLeft, new Vector2(0, .5f), new Vector2(16, 0), new Vector2(450, 36));
             // drill card takes the scoreboard's place
-            drill = Ui.Box(root, "Drill", TR, new Vector2(-28, -26), new Vector2(486, 126), Ui.Panel).rectTransform; drillName = Ui.Label(drill, "", 27, Color.white, TextAnchor.MiddleRight, TR, new Vector2(-20, -10), new Vector2(330, 40), true); drillText = Ui.Label(drill, "", 20, Ui.Soft, TextAnchor.UpperRight, TR, new Vector2(-20, -54), new Vector2(446, 60)); drillScore = Ui.Label(drill, "", 30, Ui.Accent, TextAnchor.MiddleLeft, TL, new Vector2(20, -10), new Vector2(200, 40), true); drill.gameObject.SetActive(false);
+            drill = Ui.Box(root, "Drill", TR, new Vector2(-28, -26), new Vector2(486, 126), Ui.Panel).rectTransform; drillName = Ui.Label(drill, "", 27, Color.white, TextAnchor.MiddleLeft, TL, new Vector2(20, -10), new Vector2(330, 40), true); drillText = Ui.Label(drill, "", 20, Ui.Soft, TextAnchor.UpperLeft, TL, new Vector2(20, -54), new Vector2(446, 60)); drillText.horizontalOverflow = HorizontalWrapMode.Wrap; drillScore = Ui.Label(drill, "", 30, Ui.Accent, TextAnchor.MiddleRight, TR, new Vector2(-20, -10), new Vector2(200, 40), true); drill.gameObject.SetActive(false);
             // announcement
-            bannerBox = Ui.Box(root, "Banner", Up, new Vector2(0, -196), new Vector2(720, 118), new Color(.03f, .05f, .09f, .80f)).rectTransform; banner = bannerBox.gameObject.AddComponent<CanvasGroup>(); bannerLine = Ui.Box(bannerBox, "Line", Low, new Vector2(0, 0), new Vector2(680, 4), Ui.Accent); message = Ui.Label(bannerBox, "", 48, Color.white, TextAnchor.MiddleCenter, Up, new Vector2(0, -8), new Vector2(700, 62), true); sub = Ui.Label(bannerBox, "", 25, Ui.Soft, TextAnchor.MiddleCenter, Up, new Vector2(0, -70), new Vector2(700, 36));
+            bannerBox = Ui.Box(root, "Banner", Up, new Vector2(0, -196), new Vector2(720, 118), new Color(.055f, .060f, .075f, .80f)).rectTransform; banner = bannerBox.gameObject.AddComponent<CanvasGroup>(); bannerLine = Ui.Box(bannerBox, "Line", Low, new Vector2(0, 0), new Vector2(680, 4), Ui.Accent); message = Ui.Label(bannerBox, "", 48, Color.white, TextAnchor.MiddleCenter, Up, new Vector2(0, -8), new Vector2(700, 62), true); sub = Ui.Label(bannerBox, "", 25, Ui.Soft, TextAnchor.MiddleCenter, Up, new Vector2(0, -70), new Vector2(700, 36));
             hint = Ui.Label(root, "", 19, Ui.Soft, TextAnchor.MiddleCenter, Low, new Vector2(0, 18), new Vector2(1500, 32), false, true);
             charge = Ui.Box(root, "Power", Low, new Vector2(0, 66), new Vector2(Meter + 12, 24), new Color(.02f, .03f, .06f, .78f)).rectTransform; green = Ui.Box(charge, "Sweet zone", new Vector2(0, .5f), new Vector2(6 + Meter * MatchSim.SweetLow, 0), new Vector2(Meter * (MatchSim.SweetHigh - MatchSim.SweetLow), 34), new Color(.2f, .85f, .35f, .85f)); fill = Ui.Box(charge, "Fill", new Vector2(0, .5f), new Vector2(6, 0), new Vector2(Meter, 14), Ui.Accent, false);
             breathBox = Ui.Box(root, "Breath", Low, new Vector2(0, 54), new Vector2(Meter + 4, 9), new Color(.02f, .03f, .06f, .7f)).rectTransform; breathFill = Ui.Box(breathBox, "Fill", new Vector2(0, .5f), new Vector2(2, 0), new Vector2(Meter, 6), Color.white, false); breathBox.gameObject.SetActive(false);
@@ -38,10 +38,10 @@ namespace Padel
             // match introduction
             var ir = Full("Intro", Canvas.transform); intro = ir.gameObject.AddComponent<CanvasGroup>(); introTop = Ui.Box(ir, "Top bar", Up, Vector2.zero, new Vector2(3000, 74), Color.black, false).rectTransform; introLow = Ui.Box(ir, "Low bar", Low, Vector2.zero, new Vector2(3000, 74), Color.black, false).rectTransform;
             iv = Ui.Label(ir, "", 54, Color.white, TextAnchor.MiddleCenter, Up, new Vector2(0, -104), new Vector2(1200, 74), true, true); ia = Ui.Label(ir, "", 28, Color.white, TextAnchor.MiddleCenter, Up, new Vector2(0, -176), new Vector2(1200, 40), false, true); teams = new RectTransform[2];
-            for (int r = 0; r < 2; r++) { var b = Ui.Box(ir, "Team", new Vector2(r == 0 ? 1 : 0, 0), new Vector2(r == 0 ? -90 : 90, 118), new Vector2(560, 156), Ui.Panel); teams[r] = b.rectTransform; Ui.Box(b.transform, "Line", new Vector2(.5f, 0), Vector2.zero, new Vector2(530, 5), r == 0 ? Ui.Accent : Ui.Rival); for (int k = 0; k < 2; k++) big[r * 2 + k] = Ui.Face(b.transform, null, TR, new Vector2(-18 - k * 126, -18), 116, r == 0 ? Ui.Accent : Ui.Rival); var t = Ui.Label(b.transform, "", 32, Color.white, TextAnchor.MiddleRight, new Vector2(0, .5f), new Vector2(18, 0), new Vector2(262, 120), true); if (r == 0) ip1 = t; else ip2 = t; }
+            for (int r = 0; r < 2; r++) { var b = Ui.Box(ir, "Team", new Vector2(r == 0 ? 0 : 1, 0), new Vector2(r == 0 ? 90 : -90, 118), new Vector2(560, 156), Ui.Panel); teams[r] = b.rectTransform; Ui.Box(b.transform, "Line", new Vector2(.5f, 0), Vector2.zero, new Vector2(530, 5), r == 0 ? Ui.Accent : Ui.Rival); for (int k = 0; k < 2; k++) big[r * 2 + k] = Ui.Face(b.transform, null, TL, new Vector2(18 + k * 126, -18), 116, r == 0 ? Ui.Accent : Ui.Rival); var t = Ui.Label(b.transform, "", 32, Color.white, TextAnchor.MiddleLeft, new Vector2(1, .5f), new Vector2(-18, 0), new Vector2(262, 120), true); if (r == 0) ip1 = t; else ip2 = t; }
             black = Ui.Box(Canvas.transform, "Fade", Mid, Vector2.zero, new Vector2(4000, 3000), Color.black, false); fade = fadeGoal = 1; ShowPlay(false); intro.alpha = 0;
         }
-        RectTransform breathBox; Image breathFill; float breath = 1, bannerUp = -196;
+        readonly float[] pop = new float[2]; RectTransform breathBox; Image breathFill; float breath = 1, bannerUp = -196;
         RectTransform[] teams; readonly RawImage[] big = new RawImage[4];
         static RectTransform Full(string n, Transform p) { var r = Ui.Node(p, n, Mid, Vector2.zero, Vector2.zero); r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.sizeDelta = Vector2.zero; return r; }
 
@@ -59,10 +59,10 @@ namespace Padel
         public void Say(string a, string b, float seconds, bool ours = true, bool small = false) { bannerBox.localScale = Vector3.one * (small ? .66f : 1); bannerUp = small ? -22 : -196; if (a.Length == 0) { until = -1; return; } Ui.Put(message, a); Ui.Put(sub, b); bannerLine.color = ours ? Ui.Accent : Ui.Rival; until = Time.time + seconds; bannerBox.sizeDelta = new Vector2(Mathf.Clamp(Mathf.Max(message.preferredWidth, sub.preferredWidth) + 90, 420, 1200), b.Length > 0 ? 118 : 78); bannerLine.rectTransform.sizeDelta = new Vector2(bannerBox.sizeDelta.x - 40, 4); }
         /// <summary>Small card in the corner: shot name and speed, or the replay mark.</summary>
         public void Chip(string s) { Ui.Put(chip, s); chipBox.rectTransform.sizeDelta = new Vector2(chip.preferredWidth + 44, 48); chipUntil = Time.time + 1.8f; }
-        /// <summary>The reason a swing missed, in Hebrew and with the common English term.</summary>
+        /// <summary>The reason a swing missed, in two words.</summary>
         public void Missed(Miss m)
         {
-            string a = m switch { Miss.TooEarly => "מוקדם מדי  TOO\u00A0EARLY", Miss.TooLate => "מאוחר מדי  TOO\u00A0LATE", Miss.OutOfReach => "מחוץ להישג יד  OUT\u00A0OF\u00A0REACH", Miss.WrongShot => "חבטה לא מתאימה  WRONG\u00A0SHOT", Miss.NoSwing => "לא חבטת  NO\u00A0SWING", _ => "" }; if (a.Length > 0) Chip(a);
+            string a = m switch { Miss.TooEarly => "Too early", Miss.TooLate => "Too late", Miss.OutOfReach => "Out of reach", Miss.WrongShot => "Wrong shot", Miss.NoSwing => "No swing", _ => "" }; if (a.Length > 0) Chip(a);
         }
         public void DrillCard(string name, string text, string score) { Ui.Put(drillName, name); Ui.Put(drillText, text); Ui.Put(drillScore, score); }
 
@@ -72,12 +72,12 @@ namespace Padel
             string line = "";
             if (!d)
             {
-                for (int t = 0; t < 2; t++) { Set(games[t], m.Score.Games[t].ToString()); Set(points[t], m.Score.Text(t)); for (int k = 0; k < 2; k++) Set(sets[t, k], k < m.Score.Finished.Count ? (t == 0 ? m.Score.Finished[k].a : m.Score.Finished[k].b).ToString() : ""); }
-                serve.anchoredPosition = new Vector2(-88, -24 - m.Server.Team * 50);
-                if (m.Score.Winner < 0) { string who(Athlete a) => Profile.Name(Who[a.Index]); if (m.Phase == Phase.PreServe || m.Phase == Phase.Serving) line = "מגיש: " + who(m.Server); string big = m.Score.MatchPoint(0) ? "נקודת משחק שלנו" : m.Score.MatchPoint(1) ? "נקודת משחק ליריבים" : m.Score.SetPoint(0) ? "נקודת סט שלנו" : m.Score.SetPoint(1) ? "נקודת סט ליריבים" : m.Score.GoldenPoint ? "נקודת זהב" : m.Score.TieBreak ? "שובר שוויון" : m.Score.GamePoint(0) ? "נקודת משחקון שלנו" : m.Score.GamePoint(1) ? "נקודת משחקון ליריבים" : m.Score.Deuce ? "שוויון" : ""; line = line.Length > 0 && big.Length > 0 ? big + "   |   " + line : big + line; }
+                for (int t = 0; t < 2; t++) { Set(games[t], m.Score.Games[t].ToString()); var now = m.Score.Text(t); if (points[t].text != now) { points[t].text = now; pop[t] = 1; } for (int k = 0; k < 2; k++) Set(sets[t, k], k < m.Score.Finished.Count ? (t == 0 ? m.Score.Finished[k].a : m.Score.Finished[k].b).ToString() : ""); }
+                serve.anchoredPosition = new Vector2(105, -24 - m.Server.Team * 50);
+                if (m.Score.Winner < 0) { string who(Athlete a) => Profile.Name(Who[a.Index]); if (m.Phase == Phase.PreServe || m.Phase == Phase.Serving) line = "Serving: " + who(m.Server); string big = m.Score.MatchPoint(0) ? "Match point for us" : m.Score.MatchPoint(1) ? "Match point for them" : m.Score.SetPoint(0) ? "Set point for us" : m.Score.SetPoint(1) ? "Set point for them" : m.Score.GoldenPoint ? "Golden point" : m.Score.TieBreak ? "Tie-break" : m.Score.GamePoint(0) ? "Game point for us" : m.Score.GamePoint(1) ? "Game point for them" : m.Score.Deuce ? "Deuce" : ""; line = line.Length > 0 && big.Length > 0 ? big + "   |   " + line : big + line; }
             }
             if (line != lastLine) { lastLine = line; Ui.Put(state, line); stateBox.gameObject.SetActive(line.Length > 0); }
-            breath = me != null ? me.Breath : 1; bool c = me != null && (me.Preparing || me.Pending > 0); if (charge.gameObject.activeSelf != c) charge.gameObject.SetActive(c); if (c) { fill.rectTransform.sizeDelta = new Vector2(Meter * me.Charge, 14); fill.color = me.Over > 0 ? new Color(1, .45f, .25f) : me.Charge >= MatchSim.SweetLow && me.Charge <= MatchSim.SweetHigh ? new Color(.35f, 1, .5f) : Ui.Accent; }
+            breath = me != null ? me.Breath : 1; bool c = me != null && (me.Preparing || me.Pending > 0); if (charge.gameObject.activeSelf != c) charge.gameObject.SetActive(c); if (c) { fill.rectTransform.sizeDelta = new Vector2(Meter * me.Charge, 14); fill.color = me.Over > 0 ? new Color(1, .22f, .18f) : me.Charge >= MatchSim.SweetLow && me.Charge <= MatchSim.SweetHigh ? new Color(.35f, 1, .5f) : new Color(1, .93f, .78f); }
         }
         /// <summary>Hides the meter and the key line during a replay and frames the small face picture.</summary>
         public void Veil(bool on) => play.alpha = on ? 0 : 1;
@@ -87,10 +87,11 @@ namespace Padel
 
         void Update()
         {
-            float dt = Time.unscaledDeltaTime; fade = Mathf.MoveTowards(fade, fadeGoal, Mathf.Min(dt, .05f) * 3.6f); black.color = new Color(0, 0, 0, Mathf.SmoothStep(0, 1, fade)); black.enabled = fade > 0;
+            float dt = Profile.Step; fade = Mathf.MoveTowards(fade, fadeGoal, Mathf.Min(dt, .05f) * 3.6f); black.color = new Color(0, 0, 0, Mathf.SmoothStep(0, 1, fade)); black.enabled = fade > 0;
             show = Mathf.MoveTowards(show, Time.time < until ? 1 : 0, dt * 6); float e = 1 - (1 - show) * (1 - show); banner.alpha = e; bannerBox.anchoredPosition = new Vector2(0, bannerUp + 24 * (1 - e)); float br = breath; if (breathBox.gameObject.activeSelf != br < .985f) breathBox.gameObject.SetActive(br < .985f); breathFill.rectTransform.sizeDelta = new Vector2(Meter * br, 6); breathFill.color = br < .2f ? new Color(1, .45f, .25f) : new Color(.45f, .85f, 1);
+            for (int t = 0; t < 2; t++) { pop[t] = Mathf.MoveTowards(pop[t], 0, dt * 2.6f); points[t].transform.localScale = Vector3.one * (1 + .55f * pop[t] * pop[t]); }
             bool c = Time.time < chipUntil; if (chipBox.gameObject.activeSelf != c) chipBox.gameObject.SetActive(c);
-            introShow = Mathf.MoveTowards(introShow, introOn ? 1 : 0, dt * 1.8f); intro.alpha = Mathf.Clamp01(introShow * 2); float q = 1 - Mathf.Pow(1 - introShow, 3); introTop.anchoredPosition = new Vector2(0, 74 * (1 - q)); introLow.anchoredPosition = new Vector2(0, -74 * (1 - q)); for (int r = 0; r < 2; r++) teams[r].anchoredPosition = new Vector2((r == 0 ? -90 : 90) + (r == 0 ? 500 : -500) * (1 - q), 118);
+            introShow = Mathf.MoveTowards(introShow, introOn ? 1 : 0, dt * 1.8f); intro.alpha = Mathf.Clamp01(introShow * 2); float q = 1 - Mathf.Pow(1 - introShow, 3); introTop.anchoredPosition = new Vector2(0, 74 * (1 - q)); introLow.anchoredPosition = new Vector2(0, -74 * (1 - q)); for (int r = 0; r < 2; r++) teams[r].anchoredPosition = new Vector2((r == 0 ? 90 : -90) + (r == 0 ? -500 : 500) * (1 - q), 118);
         }
     }
 }

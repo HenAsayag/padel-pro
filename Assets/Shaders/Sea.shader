@@ -11,6 +11,7 @@ Shader "Padel/Sea"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Precise.hlsl"
             CBUFFER_START(UnityPerMaterial)
             half4 _Deep, _Sky, _SunColor, _Haze; float4 _SunDir; float _HazeFar;
             CBUFFER_END

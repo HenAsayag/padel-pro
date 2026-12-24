@@ -12,8 +12,8 @@ namespace Padel
     {
         [Serializable] public class Parts { public Material sky, city, sea, prop, fx, trophy; public Shader hue; public GameObject arena, court; public Light sun, rim; public Volume volume; public ReflectionProbe probe; public Material crowd; }
         public Parts parts; public const int Arena = 0, Roof = 1, Beach = 2;
-        public static readonly string[] Names = { "האולם המרכזי", "גג תל אביב", "מועדון החוף" };
-        public static readonly string[] About = { "משחק ערב באולם מלא", "שקיעה מעל הים והעיר", "אור יום, חול ודקלים" };
+        public static readonly string[] Names = { "Center Court", "Tel Aviv Rooftop", "Beach Club" };
+        public static readonly string[] About = { "An evening match in a full arena", "Sunset over the sea and the city", "Daylight, sand and palm trees" };
         readonly GameObject[] roots = new GameObject[3]; int now = -1; bool turned; Material sky; Renderer[] turf; Material turfMat; Texture turfTex; readonly RenderTexture[] turfs = new RenderTexture[3]; Light[] floods; float[] floodPower; ColorAdjustments grade; Bloom bloom; DepthOfField dof; Vignette vig; WhiteBalance white; Renderer floor; Vector3 sunDir; Material fans; Transform screen;
         public int Now => now; public bool Turned => turned; public Color Dust { get; private set; }
 
@@ -38,7 +38,7 @@ namespace Padel
         public void Set(int k)
         {
             if (k == now) return; now = k; for (int i = 0; i < 3; i++) if (roots[i]) roots[i].SetActive(i == k);
-            if (!roots[k]) { roots[k] = new GameObject("Venue " + k); roots[k].transform.SetParent(transform, false); if (k == Arena) BuildArena(roots[k].transform); else if (k == Roof) BuildRoof(roots[k].transform); else BuildBeach(roots[k].transform); }
+            if (!roots[k]) { roots[k] = new GameObject("Venue " + k); roots[k].transform.SetParent(transform, false); if (k == Arena) BuildArena(roots[k].transform); else if (k == Roof) BuildRoof(roots[k].transform); else BuildBeach(roots[k].transform); Life.Fill(roots[k].transform, k, parts.fx); }
             floor.enabled = k == Arena; Look(k); Turn(turned);
             if (turfMat) { if (k > 0 && !turfs[k]) turfs[k] = k == Roof ? Hue(turfTex, .60f, .14f, .70f, .50f, .80f) : Hue(turfTex, .60f, .14f, .045f, .66f, 1.0f); turfMat.SetTexture("baseColorTexture", k == 0 ? turfTex : turfs[k]); }
             Dust = k == Arena ? new Color(.55f, .68f, .88f) : k == Roof ? new Color(.78f, .62f, .74f) : new Color(.90f, .74f, .54f);
@@ -47,7 +47,23 @@ namespace Padel
         public void Turn(bool on)
         {
             turned = on; var q = Quaternion.Euler(0, on ? 180 : 0, 0); if (now >= 0) roots[now].transform.localRotation = q; var d = q * sunDir; parts.sun.transform.rotation = Quaternion.LookRotation(-d); sky.SetVector("_SunDir", q * skySun); if (now == Roof || now == Beach) foreach (var r in roots[now].GetComponentsInChildren<Renderer>()) if (r.sharedMaterial.HasProperty("_SunDir")) r.sharedMaterial.SetVector("_SunDir", q * skySun);
-            parts.probe.RenderProbe();
+            if (reflecting != null) StopCoroutine(reflecting); reflecting = StartCoroutine(Reflect());
+        }
+        Coroutine reflecting;
+        /// <summary>Lighter work on the finished picture, for 4K at a steady 60.</summary>
+        public void Lean(bool on)
+        {
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset u) foreach (var d in u.rendererDataList) if (d) foreach (var f in d.rendererFeatures) if (f && f.GetType().Name == "ScreenSpaceAmbientOcclusion")
+            {   // corner shading at half size; the setting has no public door
+                const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public; var o = f.GetType().GetField("m_Settings", any)?.GetValue(f); o?.GetType().GetField("Downsample", any)?.SetValue(o, on);
+            }
+            if (!bloom) return; bloom.downscale.Override(on ? BloomDownscaleMode.Quarter : BloomDownscaleMode.Half); bloom.highQualityFiltering.Override(!on);
+        }
+        /// <summary>Takes the picture that shiny surfaces reflect. A request during a running one is dropped, so it is asked for again afterwards; otherwise the hall reflects the beach.</summary>
+        System.Collections.IEnumerator Reflect()
+        {
+            if (!Application.isMobilePlatform && !Profile.Web) { QualitySettings.realtimeReflectionProbes = true; parts.probe.boxProjection = true; }   // off in the quality levels: without it everything shiny shows a grey default sky
+            for (int k = 0; k < 2; k++) { yield return null; int id = parts.probe.RenderProbe(); for (int i = 0; i < 60 && !parts.probe.IsFinishedRendering(id); i++) yield return null; }
         }
         Vector3 skySun;
         static Color C(float r, float g, float b, float a = 1) => new Color(r, g, b, a);
@@ -61,18 +77,18 @@ namespace Padel
             var sun = parts.sun; var rim = parts.rim; float power = 1;
             if (k == Arena)
             {
-                skySun = new Vector3(0, .5f, 1); sunDir = -(Quaternion.Euler(58, 28, 0) * Vector3.forward); sun.color = C(1, .96f, .90f); sun.intensity = 1.35f; sun.shadowStrength = .78f; rim.color = C(.55f, .72f, 1); rim.intensity = .85f; rim.transform.rotation = Quaternion.Euler(28, 200, 0);
-                Sky(C(.004f, .007f, .016f), C(.006f, .011f, .024f), C(.010f, .018f, .034f), C(.004f, .006f, .012f), Color.black, .001f, 0, 0, Color.black, Color.black, 0); Amb(C(.46f, .52f, .64f), C(.36f, .41f, .50f), C(.17f, .22f, .32f)); Fog(C(.012f, .021f, .042f), 30, 95); Post(.16f, 16, 8, .55f, 1.0f, 0, .26f); fans.SetColor("_BaseColor", C(.40f, .43f, .52f));
+                skySun = new Vector3(0, .5f, 1); sunDir = -(Quaternion.Euler(58, 28, 0) * Vector3.forward); sun.color = C(1, .97f, .93f); sun.intensity = 1.75f; sun.shadowStrength = .90f; rim.color = C(.55f, .74f, 1); rim.intensity = 1.15f; rim.transform.rotation = Quaternion.Euler(28, 200, 0);
+                Sky(C(.004f, .007f, .016f), C(.006f, .011f, .024f), C(.010f, .018f, .034f), C(.004f, .006f, .012f), Color.black, .001f, 0, 0, Color.black, Color.black, 0); Amb(C(.36f, .41f, .52f), C(.27f, .31f, .39f), C(.14f, .18f, .27f)); Fog(C(.012f, .021f, .042f), 30, 95); Post(.16f, 22, 8, .55f, 1.05f, 0, .26f); fans.SetColor("_BaseColor", C(.40f, .43f, .52f));
             }
             else if (k == Roof)
             {
-                skySun = new Vector3(-.34f, .085f, 1).normalized; sunDir = new Vector3(-.62f, .50f, .72f).normalized; sun.color = C(1, .72f, .46f); sun.intensity = 2.1f; sun.shadowStrength = .82f; rim.color = C(.56f, .62f, 1); rim.intensity = .75f; rim.transform.rotation = Quaternion.Euler(35, 40, 0); power = .55f;
-                Sky(C(.075f, .13f, .34f), C(.46f, .30f, .46f), C(1.05f, .50f, .24f), C(.20f, .15f, .19f), C(1, .62f, .30f), .027f, 1.0f, .60f, C(1.0f, .52f, .36f), C(.34f, .24f, .40f), .12f); Amb(C(.50f, .46f, .66f), C(.62f, .46f, .47f), C(.30f, .24f, .28f)); Fog(C(.80f, .46f, .36f), 60, 700); Post(.05f, 14, 10, .50f, 1.05f, 8, .24f); fans.SetColor("_BaseColor", C(.80f, .62f, .60f));
+                skySun = new Vector3(-.34f, .085f, 1).normalized; sunDir = new Vector3(-.62f, .50f, .72f).normalized; sun.color = C(1, .79f, .57f); sun.intensity = 2.85f; sun.shadowStrength = .82f; rim.color = C(.56f, .62f, 1); rim.intensity = .75f; rim.transform.rotation = Quaternion.Euler(35, 40, 0); power = .55f;
+                Sky(C(.075f, .16f, .40f), C(.42f, .36f, .56f), C(1.02f, .60f, .38f), C(.20f, .17f, .21f), C(1, .72f, .44f), .019f, .85f, .58f, C(1.0f, .64f, .50f), C(.36f, .31f, .48f), .12f); Amb(C(.40f, .43f, .64f), C(.44f, .39f, .46f), C(.21f, .19f, .24f)); Fog(C(.78f, .55f, .50f), 60, 700); Post(.08f, 20, 5, .50f, 1.1f, 0, .25f); fans.SetColor("_BaseColor", C(.80f, .62f, .60f));
             }
             else
             {
                 skySun = new Vector3(.55f, .85f, .45f).normalized; sunDir = new Vector3(.45f, .95f, -.42f).normalized; sun.color = C(1, .95f, .86f); sun.intensity = 2.5f; sun.shadowStrength = .80f; rim.color = C(.62f, .80f, 1); rim.intensity = .45f; rim.transform.rotation = Quaternion.Euler(30, 190, 0); power = 0;
-                Sky(C(.055f, .22f, .62f), C(.19f, .46f, .86f), C(.62f, .82f, .96f), C(.55f, .60f, .60f), C(1, .95f, .85f), .022f, .55f, .42f, C(1, 1, 1), C(.62f, .70f, .82f), 0); Amb(C(.60f, .74f, .95f), C(.66f, .68f, .70f), C(.46f, .40f, .32f)); Fog(C(.66f, .82f, .93f), 90, 1500); Post(-.12f, 12, 12, .30f, 1.25f, 0, .16f); fans.SetColor("_BaseColor", C(.98f, .96f, .92f));
+                Sky(C(.055f, .22f, .62f), C(.19f, .46f, .86f), C(.62f, .82f, .96f), C(.55f, .60f, .60f), C(1, .95f, .85f), .022f, .55f, .42f, C(1, 1, 1), C(.62f, .70f, .82f), 0); Amb(C(.46f, .60f, .84f), C(.51f, .55f, .61f), C(.36f, .31f, .25f)); Fog(C(.66f, .82f, .93f), 90, 1500); Post(-.12f, 17, 15, .32f, 1.25f, 2, .20f); fans.SetColor("_BaseColor", C(.98f, .96f, .92f));
             }
             for (int i = 0; i < floods.Length; i++) { floods[i].intensity = floodPower[i] * power; floods[i].enabled = power > 0; }
         }
@@ -94,17 +110,39 @@ namespace Padel
                 float z = i * 7f; k.Paint = steel; k.Box(new Vector3(0, 13.4f, z), new Vector3(52, .22f, .22f)); k.Box(new Vector3(0, 12.2f, z), new Vector3(52, .16f, .16f)); for (int j = -13; j < 13; j++) { var a = new Vector3(j * 2, 12.2f, z); var b = new Vector3(j * 2 + 2, 13.4f, z); if (j % 2 != 0) { a.y = 13.4f; b.y = 12.2f; } k.Tube(new[] { a, b }, .05f, .05f, 5); }
                 foreach (var x in new[] { -9.5f, -6.8f, 6.8f, 9.5f }) { k.Paint = C(.06f, .06f, .08f); k.Box(new Vector3(x, 11.9f, z), new Vector3(1.0f, .30f, .6f)); k.Paint = C(1, .97f, .90f, 0); k.Box(new Vector3(x, 11.73f, z), new Vector3(.86f, .03f, .46f)); }
             }
-            for (int s = -1; s <= 1; s += 2) { k.Paint = steel; k.Box(new Vector3(s * 9, 12.8f, 0), new Vector3(.2f, .2f, 48)); k.Paint = C(.05f, .07f, .11f); k.Box(new Vector3(s * 27, 6, 0), new Vector3(.6f, 14, 60)); k.Box(new Vector3(0, 6, s * 30), new Vector3(54, 14, .6f)); }
+            for (int s = -1; s <= 1; s += 2) { k.Paint = steel; k.Box(new Vector3(s * 9, 12.8f, 0), new Vector3(.2f, .2f, 48)); k.Paint = C(.030f, .042f, .070f); k.Box(new Vector3(s * 27, 6, 0), new Vector3(.6f, 14, 60)); k.Box(new Vector3(0, 6, s * 30), new Vector3(54, 14, .6f)); }
             k.Paint = C(.02f, .025f, .04f); k.At = Matrix4x4.TRS(new Vector3(0, 14, 0), Quaternion.Euler(180, 0, 0), Vector3.one); k.Box(Vector3.zero, new Vector3(54, .1f, 60)); k.At = Matrix4x4.identity;
             // light ribbons and upper tier behind the stands
             for (int s = -1; s <= 1; s += 2) { k.Paint = C(.10f, .13f, .19f); k.Box(new Vector3(s * 19.6f, 2.2f, 0), new Vector3(1.4f, 4.4f, 40)); k.Paint = C(.25f, .75f, 1f, .35f); k.Box(new Vector3(s * 18.87f, 3.55f, 0), new Vector3(.04f, .10f, 40)); k.Paint = C(.86f, .95f, .20f, .4f); k.Box(new Vector3(s * 18.87f, 3.95f, 0), new Vector3(.04f, .05f, 40)); }
             for (int s = -1; s <= 1; s += 2)
             {   // end walls: big screens and sponsor boards
                 k.Paint = C(.04f, .05f, .07f); k.Box(new Vector3(0, 7.2f, s * 24), new Vector3(13.4f, 5.0f, .3f)); k.Paint = C(.03f, .045f, .08f); k.Box(new Vector3(0, 1.05f, s * 20), new Vector3(23.4f, 1.1f, .08f)); k.Paint = C(.84f, .95f, .18f, .45f); k.Box(new Vector3(0, 1.62f, s * 20), new Vector3(23.4f, .05f, .10f)); Sign(root, new Vector3(0, 7.4f, s * 23.8f), s, "PADEL PRO", 210, 1.9f); for (int i = -2; i <= 2; i++) Sign(root, new Vector3(i * 4.7f, 1.05f, s * 19.94f), s, i % 2 == 0 ? "PADEL PRO" : "VOLEA", 100, .72f);
-                k.Paint = C(.09f, .11f, .15f); k.Box(new Vector3(0, 2.3f, s * 25.5f), new Vector3(50, 4.6f, 2)); k.Paint = C(.3f, .7f, 1, .4f); k.Box(new Vector3(0, 4.66f, s * 24.4f), new Vector3(50, .07f, .07f));
+                k.Paint = C(.045f, .058f, .088f); k.Box(new Vector3(0, 2.3f, s * 25.5f), new Vector3(50, 4.6f, 2)); k.Paint = C(.3f, .7f, 1, .4f); k.Box(new Vector3(0, 4.66f, s * 24.4f), new Vector3(50, .07f, .07f));
             }
             // phones and camera flashes in the dark
             for (int i = 0; i < 420; i++) { int s = r.Next(2) * 2 - 1; bool end = i % 3 == 0; float a = (float)r.NextDouble(), b = (float)r.NextDouble(); k.Paint = i % 5 == 0 ? C(.7f, .85f, 1, .2f) : C(1, .85f, .6f, .75f); var p = end ? new Vector3((a - .5f) * 48, 5.2f + b * 4.5f, s * (26.4f + b * 2)) : new Vector3(s * (20.6f + b * 4.5f), 4.6f + b * 4.2f, (a - .5f) * 46); k.Box(p, Vector3.one * (.03f + .03f * b)); }
+            if (!Application.isMobilePlatform && !Profile.Web)
+            {   // computers: a full upper ring with rows of seats and people, ribbed walls with thin light lines
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    for (int q = 0; q < 7; q++) { float x = s * (20.95f + q * .8f), y = 4.72f + .55f * q; k.Paint = C(.055f, .065f, .09f); k.Box(new Vector3(x, y - .42f, 0), new Vector3(.8f, .55f, 44.5f)); k.Paint = q % 2 == 0 ? C(.05f, .10f, .24f) : C(.06f, .12f, .28f); for (int j = 0; j < 84; j++) k.Box(new Vector3(x + s * .30f, y + .30f, -21.5f + j * .52f), new Vector3(.05f, .46f, .44f)); }
+                    for (int q = 0; q < 4; q++) { float z = s * (25.3f + q * .8f), y = 4.92f + .55f * q; k.Paint = C(.055f, .065f, .09f); k.Box(new Vector3(0, y - .42f, z), new Vector3(39, .55f, .8f)); k.Paint = C(.05f, .10f, .24f); for (int j = 0; j < 72; j++) k.Box(new Vector3(-19 + j * .52f, y + .30f, z + s * .30f), new Vector3(.44f, .46f, .05f)); }
+                    for (int j = -11; j <= 11; j++) { k.Paint = C(.06f, .08f, .13f); k.Box(new Vector3(s * 26.55f, 9.8f, j * 2.6f), new Vector3(.35f, 6.6f, .5f)); k.Box(new Vector3(j * 2.4f, 9.8f, s * 29.55f), new Vector3(.5f, 6.6f, .35f)); if (j % 3 == 0) { k.Paint = C(.16f, .55f, 1, .22f); k.Box(new Vector3(s * 26.36f, 9.8f, j * 2.6f + 1.3f), new Vector3(.04f, 6.4f, .05f)); } }
+                }
+                for (int s = -1; s <= 1; s += 2) for (int q = 0; q < 5; q++) { float z = s * (21 + q * .72f), y = .55f + .6f * q; k.Paint = C(.05f, .06f, .085f); k.Box(new Vector3(0, y - .3f, z), new Vector3(39, .6f, .72f)); k.Paint = q % 2 == 0 ? C(.05f, .13f, .34f) : C(.06f, .16f, .40f); for (int j = 0; j < 72; j++) k.Box(new Vector3(-19 + j * .52f, y + .25f, z + s * .28f), new Vector3(.44f, .42f, .05f)); }
+                for (int s = -1; s <= 1; s += 2) for (int e = -1; e <= 1; e += 2) for (int q = 0; q < 4; q++)
+                {   // the stands at the sides reach to the corners
+                    float x = s * (13.4f + q * .8f), y = .35f + .38f * q; k.Paint = C(.10f, .11f, .14f); k.Box(new Vector3(x, y * .5f, e * 14.45f), new Vector3(.8f, y, 9.5f)); k.Paint = q % 2 == 0 ? C(.05f, .16f, .42f) : C(.06f, .19f, .48f);
+                    for (int j = 0; j < 17; j++) { float z = e * (10.3f + j * .52f); k.Box(new Vector3(x + s * .06f, y + .38f, z), new Vector3(.40f, .05f, .44f)); k.Box(new Vector3(x + s * .27f, y + .62f, z), new Vector3(.05f, .46f, .44f)); }
+                }
+                for (int s = -1; s <= 1; s += 2)
+                {   // lit boards in front of them
+                    k.Paint = C(.022f, .034f, .062f); k.Box(new Vector3(s * 12.62f, .46f, 0), new Vector3(.08f, .84f, 38)); k.Paint = C(.84f, .95f, .18f, .45f); k.Box(new Vector3(s * 12.62f, .90f, 0), new Vector3(.10f, .045f, 38)); k.Paint = C(.20f, .62f, 1, .40f); k.Box(new Vector3(s * 12.60f, .07f, 0), new Vector3(.10f, .035f, 38));
+                    var turn = new GameObject("Side boards").transform; turn.SetParent(root, false); turn.localRotation = Quaternion.Euler(0, 90, 0); for (int i = -3; i <= 3; i++) Sign(turn, new Vector3(i * 5.2f, .47f, s * 12.55f), s, i % 2 == 0 ? "VOLEA" : "PADEL PRO", 100, .58f);
+                }
+                Crowd last = null; foreach (var c in FindObjectsByType<Crowd>(FindObjectsSortMode.None)) if (c.ring == 0) last = c;
+                for (int q = 1; q < 3; q++) { var ring = new GameObject("Crowd ring " + q); ring.SetActive(false); ring.transform.SetParent(root, false); var people = ring.AddComponent<Crowd>(); people.ring = q; people.material = new Material(parts.crowd); people.material.SetColor("_BaseColor", q == 1 ? C(.17f, .20f, .28f) : C(.31f, .34f, .42f)); ring.SetActive(true); if (last) last.Join(people); last = people; }
+            }
             k.Object("Hall", root, Prop(0, .35f, Color.white, 2.6f), false);
             var beams = new MeshKit(); for (int i = -2; i <= 2; i += 2) foreach (var x in new[] { -8.2f, 8.2f }) { beams.Paint = C(.62f, .78f, 1, .10f); var a = new Vector3(x, 11.6f, i * 7); var b = new Vector3(x * .35f, 0, i * 4); var sd = new Vector3(0, 0, 1); for (int j = 0; j < 2; j++) { var w = j == 0 ? sd : Vector3.right; int q = beams.Count; beams.Quad(b - w * 2.6f, b + w * 2.6f, a + w * .25f, a - w * .25f, Vector2.one); } }
             var bm = new Material(parts.fx); bm.SetFloat("_Shape", 3); bm.SetFloat("_Add", 1); beams.Object("Beams", root, bm, false);

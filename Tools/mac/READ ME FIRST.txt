@@ -1,0 +1,15 @@
+PADEL PRO - MAC
+
+HEBREW
+
+1. לחיצה כפולה על קובץ ה-ZIP, ואז לגרור את "Padel Pro" לתיקיית Applications.
+2. לפתוח את המשחק בלחיצה כפולה. בפעם הראשונה ה-Mac יחסום אותו, כי הוא לא הגיע מה-App Store. ללחוץ Done.
+3. לפתוח System Settings > Privacy & Security, לגלול למטה, ללחוץ Open Anyway ליד "Padel Pro" ולאשר בסיסמה של ה-Mac.
+4. מעכשיו הוא נפתח רגיל.
+
+ENGLISH
+
+1. Double-click the ZIP file, then drag "Padel Pro" to Applications.
+2. Double-click the game. The first time, the Mac blocks it because it does not come from the App Store. Click Done.
+3. Open System Settings > Privacy & Security, scroll down, click Open Anyway next to "Padel Pro" and confirm with your Mac password.
+4. From then on it opens normally.

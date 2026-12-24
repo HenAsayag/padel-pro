@@ -30,3 +30,8 @@
 /Assets/Materials/P[1-4]_*
 /Assets/Prefabs/Player*
 /Screenshots/
+/Build-Mac/
+/out/
+*.app/
+# film material (shows the players)
+*.mp4

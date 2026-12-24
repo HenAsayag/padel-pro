@@ -31,7 +31,7 @@ namespace Padel
         public void Sting(int k) { sting.clip = k == 0 ? intro : k == 1 ? win : lose; sting.volume = .62f * Profile.Music * .1f; sting.Play(); } public void StopSting() => sting.Stop();
         void Update()
         {
-            var c = want == 1 ? menuMusic : want == 2 ? calmMusic : null; float dt = Time.unscaledDeltaTime; if (music.clip != c || !c) { level = Mathf.MoveTowards(level, 0, dt * 1.4f); if (level <= 0) { music.clip = c; if (c) music.Play(); else music.Stop(); } } else level = Mathf.MoveTowards(level, 1, dt * .9f);
+            var c = want == 1 ? menuMusic : want == 2 ? calmMusic : null; float dt = Profile.Step; if (music.clip != c || !c) { level = Mathf.MoveTowards(level, 0, dt * 1.4f); if (level <= 0) { music.clip = c; if (c) music.Play(); else music.Stop(); } } else level = Mathf.MoveTowards(level, 1, dt * .9f);
             music.volume = level * (want == 2 ? .30f : .42f) * Profile.Music * .1f;
         }
         static AudioClip Tone(string name, float len, float decay, float noise, params float[] f)
