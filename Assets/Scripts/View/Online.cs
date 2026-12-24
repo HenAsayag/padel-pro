@@ -41,7 +41,7 @@ namespace Padel
         static Link NewLink(bool host, string code) { Link.Derive = Web.Derive; return new Link(host, code, new Web.Notes(), new Web.Channel()); }
         static void Copy(string s) => Web.PadelCopy(s); static string Here => Web.Page();
         /// <summary>Somebody opened the link of a game that is waiting.</summary>
-        void Invited(float dt) { if (mode != Mode.Menu || titleOn || busy || (knock -= dt) > 0) return; knock = .5f; var c = Web.Invited(); if (c != null) Connect(false, c); }
+        void Invited(float dt) { if (!ready || mode != Mode.Menu || busy || (knock -= dt) > 0) return; knock = .5f; var c = Web.Invited(); if (c == null) return; titleOn = false; MainPage(); Connect(false, c); }
 #else
         static Link NewLink(bool host, string code) => new Link(host, code, Board.New()); static void Copy(string s) => GUIUtility.systemCopyBuffer = s; static string Here => Site; void Invited(float dt) { }
 #endif

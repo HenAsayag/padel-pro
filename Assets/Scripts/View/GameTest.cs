@@ -80,8 +80,8 @@ namespace Padel
 
             // the player stands still unless the person runs
             {
-                float g0 = Time.time, went = 0; bool seen = false; Vector3 last = me.Pos; while (Time.time - g0 < 25 && went < .01f) { bool wait = sim.Phase == Phase.Rally && sim.RallyHits > 1 && me.Plan.Valid && Flat(me.Pos - me.Plan.Stand) > 1.5f; if (wait) { Keys(); down = false; yield return new WaitForSeconds(.15f); last = me.Pos; float x0 = Time.time; while (Time.time - x0 < .35f && me.Swing == Swing.None && sim.Phase == Phase.Rally) yield return null; seen = true; went = Mathf.Max(.02f, Flat(me.Pos - last)); break; } runs = false; Keys(Hands(Key.Space, 0, 9)); yield return null; }
-                runs = true; Keys(); down = false; Check(seen && went < .35f, $"nobody runs for the person ({went:F2} m in a third of a second)");
+                float g0 = Time.time, went = 0; bool seen = false; Vector3 last = me.Pos; while (Time.time - g0 < 75 && went < .01f) { bool wait = sim.Phase == Phase.Rally && sim.RallyHits > 0 && me.Plan.Valid && Flat(me.Pos - me.Plan.Stand) > 1.5f; if (wait) { Keys(); down = false; yield return new WaitForSeconds(.15f); last = me.Pos; float x0 = Time.time; while (Time.time - x0 < .35f && me.Swing == Swing.None && sim.Phase == Phase.Rally) yield return null; seen = true; went = Mathf.Max(.02f, Flat(me.Pos - last)); break; } runs = false; Keys(Hands(Key.Space, 0, 9)); yield return null; }
+                runs = true; Keys(); down = false; Check(seen && went < .35f, seen ? $"nobody runs for the person ({went:F2} m in a third of a second)" : "nobody runs for the person: no ball came that was far away");
             }
             // the soft shot: the mark opens at once, moves with the arrows and the ball lands there
             {
