@@ -19,7 +19,11 @@ Shader "Padel/Sea"
             V Vert(float4 p : POSITION) { V o; o.ws = TransformObjectToWorld(p.xyz); o.cs = TransformWorldToHClip(o.ws); return o; }
             float H(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
             float N(float2 p) { float2 i = floor(p), f = frac(p); f = f * f * (3 - 2 * f); return lerp(lerp(H(i), H(i + float2(1, 0)), f.x), lerp(H(i + float2(0, 1)), H(i + 1), f.x), f.y); }
+            #if defined(SHADER_API_MOBILE) || defined(SHADER_API_GLES3)
+            float W(float2 p) { float t = _Time.y; return N(p * .06 + t * .25) * 1.2 + N(p * .23 - t * .5) * .6; }
+            #else
             float W(float2 p) { float t = _Time.y; return N(p * .06 + t * .25) * 1.2 + N(p * .17 - t * .4) * .5 + N(p * .6 + t * .8) * .2; }
+            #endif
             half4 Frag(V i) : SV_Target
             {
                 float3 v = _WorldSpaceCameraPos - i.ws; float d = length(v); v /= d; float2 p = i.ws.xz; float e = 1 + d * .012; float h = W(p); float k = 1.6 / (1 + d * .004); float3 n = normalize(float3((h - W(p + float2(e, 0))) / e * k, 1, (h - W(p + float2(0, e))) / e * k)); float3 s = normalize(_SunDir.xyz);

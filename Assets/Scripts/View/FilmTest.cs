@@ -96,7 +96,7 @@ namespace Padel
                     pressing = true; pressedAt = sim.Time; bool high = me.Plan.Valid && me.Plan.Ball.y > 1.95f; float them = (sim.Players[2].Pos.x + sim.Players[3].Pos.x) * .5f; goX = Mathf.Abs(them) > .8f ? -Mathf.Sign(them) * .75f : whim.NextDouble() < .5 ? .7f : -.7f; pressKey = serve ? Key.Space : high ? Key.I : sim.NetTaken(me.Team) && whim.NextDouble() < .45 ? Key.L : Key.Space;
                 }
                 else if (pressing && (sim.Time - pressedAt > .39f || left < .30f)) pressing = false;
-                if (pressing) l.Add(pressKey); if (me.Armed || me.Swing != Swing.None) { if (goX > me.Aim.x + .1f) l.Add(Key.RightArrow); else if (goX < me.Aim.x - .1f) l.Add(Key.LeftArrow); }
+                RunKeys(l, me); if (pressing) l.Add(pressKey); if (me.Armed || me.Swing != Swing.None) { if (goX > me.Aim.x + .1f) l.Add(Key.RightArrow); else if (goX < me.Aim.x - .1f) l.Add(Key.LeftArrow); }
             }
             else pressing = false;
             InputSystem.QueueStateEvent(fingers, new KeyboardState(l.ToArray()));

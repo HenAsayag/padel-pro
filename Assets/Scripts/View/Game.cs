@@ -15,8 +15,8 @@ namespace Padel
         public GameObject[] characterPrefabs; public Transform ball; public Camera cam; public Material markerMaterial; public Crowd crowd; public Venue venue;
         MatchSim sim; readonly CharacterView[] views = new CharacterView[4]; Hud hud; Sfx sfx; Athlete me; Transform landing, spot; TrailRenderer trail; Material landMat, spotMat;
         bool demo, paused; Replay replay; float hold; Camera closeUp; CharacterView star; float starTime; float shakeLeft, shakeSize; Vector3 camPos, camLook; Fx fx;
-        bool padUsed; static readonly string PadControls = "Left stick: move, aim while holding   |   Hold A, let go in the green   |   LT sprint   |   Y lob, B smash, X bandeja, RT bajada   |   D-pad up/down: partner to the net/back";
-        static readonly string Controls = Profile.Web ? "Arrows: move, aim while holding   |   A hit: hold, let go in the green   |   S lob   |   D smash   |   Shift sprint   |   P pause" : "WASD move, Shift sprint   |   Hold Space, let go in the green   |   Arrows aim   |   L lob, I smash, B bandeja, N bajada   |   Partner: E to the net, Q back   |   Esc pause";
+        bool padUsed; static readonly string PadControls = "Left stick: move, aim while holding   |   Hold A, let go in the green   |   LT sprint   |   R1/RB soft shot   |   Y lob, B smash, X bandeja, RT bajada   |   D-pad up/down: partner to the net/back";
+        static readonly string Controls = Profile.Web ? "Arrows: move, aim while holding   |   A hit: hold, let go in the green   |   S lob   |   D smash   |   F soft shot   |   Shift sprint   |   P pause" : "WASD move, Shift sprint   |   Hold Space, let go in the green   |   Arrows aim   |   F soft shot   |   L lob, I smash, B bandeja, N bajada   |   Partner: E to the net, Q back   |   Esc pause";
         MatchSim saved; TouchPad touch; Transform aim, target; Material aimMat, targetMat; int[] who = { 0, 1, 2, 3 }; bool swapDue, busy;
         static readonly (string name, int fps, int height)[] Quality = { ("Saver, 30 / 540p", 30, 540), ("Balanced, 60 / 900p", 60, 900), ("High, 60 / 1080p", 60, 1080), ("Ultra", 0, 9999) };
 
@@ -24,8 +24,8 @@ namespace Padel
         {
             var args = Environment.GetCommandLineArgs(); int shots = Array.IndexOf(args, "-padelShots"); Profile.Frozen = shots >= 0; SetQuality(Profile.Quality); if (Application.isMobilePlatform) Screen.sleepTimeout = SleepTimeout.NeverSleep;
             hud = new GameObject("HUD").AddComponent<Hud>(); sfx = new GameObject("Sound").AddComponent<Sfx>(); menu = new GameObject("Menu").AddComponent<Menu>(); menu.Sound = sfx.Click; fx = new GameObject("Effects").AddComponent<Fx>(); fx.Build(venue.parts.fx);
-            touch = hud.gameObject.AddComponent<TouchPad>(); touch.Build(hud.Canvas, Ui.Bold);
-            aim = Marker("Aim", .30f, out aimMat); landing = Marker("Landing", .22f, out landMat); spot = Marker("Contact spot", .42f, out spotMat); target = Marker("Target", 1.3f, out targetMat); foreach (var q in new[] { .45f, .9f }) { var inner = Marker("Ring", q, out var im); im.color = new Color(1, .75f, .2f, .9f); inner.SetParent(target, false); inner.localRotation = Quaternion.identity; inner.gameObject.SetActive(true); } targetMat.color = new Color(1, .45f, .2f, .95f);
+            touch = hud.gameObject.AddComponent<TouchPad>(); touch.Build(hud.Canvas, Ui.Bold); touch.Far = px => mode == Mode.Play && me != null && cam && MarkAt(px, out _, .12f);
+            aim = Marker("Aim", .30f, out aimMat); landing = Marker("Landing", .22f, out landMat); spot = Marker("Contact spot", .46f, out spotMat); BuildSoft(); target = Marker("Target", 1.3f, out targetMat); foreach (var q in new[] { .45f, .9f }) { var inner = Marker("Ring", q, out var im); im.color = new Color(1, .75f, .2f, .9f); inner.SetParent(target, false); inner.localRotation = Quaternion.identity; inner.gameObject.SetActive(true); } targetMat.color = new Color(1, .45f, .2f, .95f);
             trail = ball.gameObject.AddComponent<TrailRenderer>(); trail.time = .20f; trail.startWidth = .06f; trail.endWidth = 0; trail.material = new Material(markerMaterial) { color = new Color(.9f, 1f, .3f, .35f) }; trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             closeUp = new GameObject("Close-up").AddComponent<Camera>(); closeUp.CopyFrom(cam); closeUp.depth = cam.depth + 1; closeUp.farClipPlane = 60; closeUp.fieldOfView = 24; closeUp.rect = new Rect(.0175f, .56f, .19f, .34f); closeUp.enabled = true;   // drawn once at start so its first real use does not stutter
             fill = new GameObject("Portrait light").AddComponent<Light>(); fill.type = LightType.Point; fill.range = 7; fill.color = new Color(1, .95f, .88f); fill.enabled = false;
@@ -34,6 +34,7 @@ namespace Padel
             int pages = Array.IndexOf(args, "-padelMenus"); if (pages >= 0 && pages + 1 < args.Length) { Profile.Frozen = true; StartCoroutine(Menus(args[pages + 1])); }
             int art = Array.IndexOf(args, "-padelArt"); if (art >= 0 && art + 1 < args.Length) { Profile.Frozen = true; StartCoroutine(Art(args[art + 1], art + 2 < args.Length && char.IsDigit(args[art + 2][0]) ? args[art + 2] : "012")); } int race = Array.IndexOf(args, "-padelSpeed"); if (race >= 0 && race + 1 < args.Length) { Profile.Frozen = true; StartCoroutine(Speed(args[race + 1])); }
             int bits = Array.IndexOf(args, "-padelParts"); if (bits >= 0 && bits + 1 < args.Length) { Profile.Frozen = true; StartCoroutine(Parts(args[bits + 1])); }
+            int line = Array.IndexOf(args, "-padelNet"); if (line >= 0 && line + 1 < args.Length) { var q = args[line + 1].Split(','); float N(int i) => float.Parse(q[i], System.Globalization.CultureInfo.InvariantCulture); Link.Slow = N(0); Link.Jitter = N(1); Link.Loss = loss = N(2); } int given = Array.IndexOf(args, "-padelCode"); if (given >= 0 && given + 1 < args.Length) Link.Fixed = args[given + 1]; int two = Array.IndexOf(args, "-padelDuel"); if (two >= 0 && two + 2 < args.Length) { Profile.Frozen = true; StartCoroutine(DuelTest(args[two + 1], args[two + 2] == "host")); }
             int reel = Array.IndexOf(args, "-padelFilm"); if (reel >= 0 && reel + 2 < args.Length) { Profile.Frozen = true; StartCoroutine(Film(args[reel + 1], args[reel + 2])); }
             int near = Array.IndexOf(args, "-padelFaces"); if (near >= 0 && near + 1 < args.Length) { Profile.Frozen = true; StartCoroutine(Faces(args[near + 1])); }
         }
@@ -47,22 +48,26 @@ namespace Padel
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset u)
             {
                 if (Temporal()) { bool lean = Screen.height > 1500 && quality < 3; u.hdrColorBufferPrecision = lean ? HDRColorBufferPrecision._32Bits : HDRColorBufferPrecision._64Bits; venue.Lean(lean); Share(u, SharpHeight[quality] / (float)Mathf.Max(1, Screen.height)); first = step; }
-                else { u.renderScale = scale = Mathf.Clamp(Quality[quality].height / (float)Mathf.Max(1, Screen.height), .35f, 1); u.upscalingFilter = scale < .99f && !browser ? UpscalingFilterSelection.FSR : UpscalingFilterSelection.Auto; u.msaaSampleCount = quality == 0 || browser && quality == 1 ? 2 : quality == 3 ? 8 : 4; }
+                else { u.renderScale = scale = Mathf.Clamp((Profile.Slim ? SlimHeight[quality] : Quality[quality].height) / (float)Mathf.Max(1, Screen.height), .35f, 1); u.upscalingFilter = scale < .99f && !browser ? UpscalingFilterSelection.FSR : UpscalingFilterSelection.Auto; u.msaaSampleCount = Profile.Slim ? quality == 3 ? 4 : 2 : quality == 0 ? 2 : quality == 3 ? 8 : 4; }
             }
             slowness = 0; pace = 1f / Mathf.Min(60, fps);
         }
+        static readonly int[] SlimHeight = { 540, 720, 900, 1440 }; static readonly string[] SlimNames = { "Saver, 30 fps", "Balanced", "High", "Ultra" };
         static readonly int[] SharpHeight = { 540, 720, 1080, 1440 }; int first, drawn; static readonly string[] SharpNames = { "Saver, 30 fps", "Balanced, 60 fps", "High, 60 fps", "Ultra" };
         float scale = 1, slowness, pace = 1 / 60f, average = 1 / 60f;
+        float quick;
+        /// <summary>A phone screen with 120 pictures a second makes the game run hot for nothing: every second picture is enough there. The controls are still read every time.</summary>
+        void Rest() { if (!Application.isMobilePlatform || UnityEngine.Rendering.OnDemandRendering.renderFrameInterval > 1) return; quick = average < 1 / 88f ? quick + Time.unscaledDeltaTime : 0; if (quick > 2) UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = 2; }
         /// <summary>Smooth movement comes first: when the computer or phone cannot keep up, the picture is drawn a little smaller.</summary>
         void KeepPace(float dt)
         {
-            if (Profile.Frozen) return; if (drawn != Screen.height) { drawn = Screen.height; SetQuality(Profile.Quality); } if (dt > .2f) return; average = Mathf.Lerp(average, dt, .03f); slowness = average > pace * 1.18f ? slowness + dt : 0; if (slowness < 2.5f || !(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset u)) return; if (way != Way.Plain) { slowness = 0; if (step < Mathf.Min(first + 2, Steps.Length - 1)) Step(u, step + 1); return; } if (u.renderScale <= scale * .62f) return;
+            if (Profile.Frozen) return; if (drawn != Screen.height) { drawn = Screen.height; SetQuality(Profile.Quality); } if (dt > .2f) return; average = Mathf.Lerp(average, dt, .03f); if (Profile.Slim) Rest(); slowness = average > pace * 1.18f ? slowness + dt : 0; if (slowness < 2.5f || !(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset u)) return; if (way != Way.Plain) { slowness = 0; if (step < Mathf.Min(first + 2, Steps.Length - 1)) Step(u, step + 1); return; } if (u.renderScale <= scale * .62f) return;
             slowness = 0; u.renderScale = Mathf.Max(scale * .6f, u.renderScale * .88f); if (Application.platform != RuntimePlatform.WebGLPlayer) u.upscalingFilter = UpscalingFilterSelection.FSR;
         }
 
         void Pause(bool on)
         {
-            if (paused == on || busy) return; paused = on; if (shaking != null) { shaking.ResetHaptics(); shaking = null; } hud.Veil(on); if (on) PausePage(); else menu.Close(); sfx.Music(on || sim.Drill != Drill.None ? 2 : 0); venue.Focus(0); shakeLeft = 0; cam.transform.position = camPos; heldA = heldB = null; for (int i = 0; i < 2; i++) sim.Feed(i, new PlayerInput { Cancel = true }); AudioListener.pause = on;
+            if (paused == on || busy) return; paused = on; if (shaking != null) { shaking.ResetHaptics(); shaking = null; } hud.Veil(on); soft = false; if (on) PausePage(); else menu.Close(); sfx.Music(on || sim.Drill != Drill.None ? 2 : 0); venue.Focus(0); shakeLeft = 0; cam.transform.position = camPos; heldA = heldB = null; if (duel == null) for (int i = 0; i < 2; i++) sim.Feed(i, new PlayerInput { Cancel = true }); AudioListener.pause = on;
         }
 
         // Practice runs in its own match object; the real one waits untouched and is simply used again afterwards.
@@ -72,15 +77,20 @@ namespace Padel
             for (int k = 0; k < 9; k++) { s.ContactOffset[k] = o.ContactOffset[k]; s.ShoulderOffset[k] = o.ShoulderOffset[k]; }
             demo = false; menu.Close(); mode = Mode.Play; hud.ShowPlay(true); Use(s); Hook(s); targetScore = 0; Hints(); sfx.Music(2); Card(); if (lesson < 0) hud.Say(Hud.DrillNames[(int)d], Say(DrillHelp[(int)d]), 3);
         }
-        static readonly float[] Kindness = { 1f, .9f, .75f }, Help = { 1.3f, 1.1f, 1f };
-        static readonly string[] DrillHelp = { "", "Hold {smash}, let go as the ball drops", "Hold {bandeja}, let go in the green", "Wait for the ball to come off the glass, then {bajada}", "Hold {smash} to full power, aim down and out to the side", "Hold {hit}, let go when the meter is green", "Aim at the circle with {aim}, 20 balls" };
+        static readonly float[] Kindness = { .7f, .45f, .2f }, Help = { 1.3f, 1.1f, 1f };
+        static readonly string[] DrillHelp = { "", "Hold {smash}, let go as the ball drops", "Hold {bandeja}, let go in the green", "Wait for the ball to come off the glass, then {bajada}", "Hold {smash} to full power, aim down and out to the side", "Run to the ring, hold {hit}, let go in the green", "Aim at the circle with {aim}, 20 balls" };
         void EndDrill() { Pause(false); lesson = -1; if (saved == null) { ToMenu(); return; } Use(saved); saved = null; sfx.Music(0); hud.Say("Back to the match", "", 1.5f); }
-        void Use(MatchSim s) { sim = s; me = s.Players[0]; tips = 0; replay.Clear(); hold = 0; star = null; starTime = 0; trail.Clear(); pointAge = 0; swapDue = false; camPos = CamGoal(out camLook); }
+        void Use(MatchSim s) { sim = s; me = s.Players[0]; soft = false; tips = 0; replay.Clear(); hold = 0; star = null; starTime = 0; trail.Clear(); pointAge = 0; swapDue = false; camPos = CamGoal(out camLook); }
 
         void Build(bool auto, float skill, bool cup = false)
         {
-            demo = auto; int sets = Profile.Length == 2 && !cup ? 2 : 1; bool quick = auto || cup || Profile.Length == 0; sim = new MatchSim(auto ? -1 : 0, seed != 0 ? seed : Environment.TickCount, quick, Drill.None, sets) { Difficulty = skill, TimingHelp = Help[Profile.Level], Forgive = Kindness[Profile.Level] };
-            me = auto ? null : sim.Players[0]; who = Lineup(); hud.Who = who; hud.Teams(who, faces); swapDue = false; pointAge = 0;
+            duel = null; demo = auto; int sets = Profile.Length == 2 && !cup ? 2 : 1; bool quick = auto || cup || Profile.Length == 0; sim = new MatchSim(auto ? -1 : 0, seed != 0 ? seed : Environment.TickCount, quick, Drill.None, sets) { Difficulty = skill, TimingHelp = Help[Profile.Level], Forgive = Kindness[Profile.Level] };
+            Team(auto ? null : sim.Players[0], Lineup());
+        }
+        /// <summary>Puts the four players of the present match on the court. The first one is the person at this computer.</summary>
+        void Team(Athlete mine, int[] list)
+        {
+            me = mine; who = list; hud.Who = who; hud.Teams(who, faces); swapDue = false; pointAge = 0;
             for (int i = 0; i < 4; i++)
             {
                 if (views[i]) Destroy(views[i].gameObject);
@@ -98,7 +108,7 @@ namespace Padel
             {
                 // split step: opponents hop as the ball is struck
                 for (int i = 0; i < 4; i++) { var o = sim.Players[i]; if (o.Team != p.Team && o.Swing == Swing.None && new Vector2(o.Velocity.x, o.Velocity.z).magnitude < 2f) views[i].Play(Gesture.Split); }
-                if (demo || sim.Drill != Drill.None) return; if (s == Shot.Save) { hud.Chip("Saved from outside the court!"); crowd.React(.4f); sfx.React(.5f); } else if (s == Shot.Kick) hud.Chip($"Kick smash {Mathf.RoundToInt(sim.LastKmh)} km/h"); else if (s == Shot.Bajada) hud.Chip("Bajada"); else if (s == Shot.Smash) { hud.Chip($"Smash {Mathf.RoundToInt(sim.LastKmh)} km/h"); sfx.React(.15f); } else if (s == Shot.OwnGlass) hud.Chip("Off the back glass"); else if (s == Shot.Bandeja) hud.Chip("Bandeja");
+                if (demo || sim.Drill != Drill.None) return; if (s == Shot.Save) { hud.Chip("Saved from outside the court!"); crowd.React(.4f); sfx.React(.5f); } else if (s == Shot.Kick) hud.Chip($"Kick smash {Mathf.RoundToInt(sim.LastKmh)} km/h"); else if (s == Shot.Bajada) hud.Chip("Bajada"); else if (s == Shot.Smash) { hud.Chip($"Smash {Mathf.RoundToInt(sim.LastKmh)} km/h"); sfx.React(.15f); } else if (s == Shot.OwnGlass) hud.Chip("Off the back glass"); else if (s == Shot.Bandeja) hud.Chip("Bandeja"); else if (s == Shot.Drop) hud.Chip("Soft shot");
                 if (sim.RallyHits == 14 || sim.RallyHits == 22) { crowd.React(.25f); sfx.React(.35f); }
             };
             sim.OnLet += () => { if (!demo) hud.Say("Let", "Serve again", 1.4f); };
@@ -114,7 +124,7 @@ namespace Padel
         {
             React(team, r, game); bool big = r == PointReason.OverBack || r == PointReason.OverSide || sim.LastShot == Shot.Smash && r == PointReason.DoubleBounce || sim.RallyHits >= 14 || game;
             pointWon = team; float power = big ? .95f : sim.RallyHits > 6 ? .55f : .3f; crowd.React(power); sfx.React(power);
-            if (demo) return; hold = 0; swapDue = sim.Score.ChangeEnds; if (Profile.Replays && sim.Score.Winner < 0 && (r == PointReason.OverBack || r == PointReason.OverSide || game && r == PointReason.DoubleBounce)) hold = .8f;
+            if (demo) return; hold = 0; swapDue = sim.Score.ChangeEnds; if (Profile.Replays && duel == null && sim.Score.Winner < 0 && (r == PointReason.OverBack || r == PointReason.OverSide || game && r == PointReason.DoubleBounce)) hold = .8f;
             for (int i = 0; i < 4; i++) if (sim.Players[i].Team == team && (sim.Players[i].Human || !star || UnityEngine.Random.value < .5f)) star = views[i];
             starTime = 1.5f; met = false; gameOver = game;
             bool won = team == me.Team; sfx.Point(won);
@@ -142,13 +152,13 @@ namespace Padel
             if (!gameOver || met || sim.Phase != Phase.PointOver || pointAge < .35f) return;
             for (int i = 0; i < 4; i += 2) if (Vector3.Distance(sim.Players[i].Pos, sim.Players[i + 1].Pos) < 2.0f && !tapped[i / 2]) { tapped[i / 2] = true; views[i].Play(Gesture.Tap, views[i + 1], 0); views[i + 1].Play(Gesture.Tap, views[i], 0); }
         }
-        bool gameOver, met; readonly bool[] tapped = new bool[2]; float Rate => demo || sim.Drill != Drill.None ? 1 : Profile.Speeds[Profile.Speed];
+        bool gameOver, met; readonly bool[] tapped = new bool[2]; float Rate => duel != null ? duel.Rate : demo || sim.Drill != Drill.None ? 1 : Profile.Speeds[Profile.Speed];
 
         float tension = 1, freeze, rumble; Gamepad shaking;
         /// <summary>Time around big moments: almost still for a blink when a smash is struck, slow motion while the last point of a match dies away.</summary>
         float Tension(float dt)
         {
-            freeze -= dt; rumble -= dt; if (rumble <= 0 && shaking != null) { shaking.ResetHaptics(); shaking = null; } bool end = !demo && mode == Mode.Play && sim.Score.Winner >= 0 && pointAge < 1.1f && sim.Phase != Phase.MatchOver; tension = freeze > 0 ? .06f : Mathf.MoveTowards(tension < .1f ? 1 : tension, end ? .38f : 1, dt * (end ? 6 : 2)); return tension;
+            if (duel != null) freeze = 0; freeze -= dt; rumble -= dt; if (rumble <= 0 && shaking != null) { shaking.ResetHaptics(); shaking = null; } bool end = !demo && duel == null && mode == Mode.Play && sim.Score.Winner >= 0 && pointAge < 1.1f && sim.Phase != Phase.MatchOver; tension = freeze > 0 ? .06f : Mathf.MoveTowards(tension < .1f ? 1 : tension, end ? .38f : 1, dt * (end ? 6 : 2)); return tension;
         }
         void Rumble(float low, float high, float time) { if (!Profile.Rumble || !padUsed || Gamepad.current == null) return; shaking = Gamepad.current; shaking.SetMotorSpeeds(low, high); rumble = time; }
         void OnApplicationFocus(bool on) { if (!on && shaking != null) { shaking.ResetHaptics(); shaking = null; } }
@@ -156,9 +166,9 @@ namespace Padel
 
         void Update()
         {
-            Retreat(); KeepBuffers(); KeepPace(Time.unscaledDeltaTime); ReadInput(); if (paused || busy || mode == Mode.Intro || !ready) return;
+            Retreat(); KeepBuffers(); KeepPace(Time.unscaledDeltaTime); NetStep(Time.unscaledDeltaTime); ReadInput(); if (duel != null) DuelStep(Time.unscaledDeltaTime); if (paused || busy || mode == Mode.Intro || !ready) return;
             if (replay.Playing) return;
-            LessonWalk(); if (me != null) me.AutoRun = Profile.AutoRun; if (sim.Phase != Phase.PointOver) tapped[0] = tapped[1] = false; Meet(); if (!Alone) sim.Tick(Time.deltaTime * Rate * Tension(Profile.Step)); if (!demo) replay.Record(sim, HeldBall());
+            LessonWalk(); if (sim.Phase != Phase.PointOver) tapped[0] = tapped[1] = false; Meet(); if (duel != null) Tension(Profile.Step); else if (!Alone) sim.Tick(Time.deltaTime * Rate * Tension(Profile.Step)); if (!demo && duel == null) replay.Record(sim, HeldBall());
             if (hold > 0 && (hold -= Time.deltaTime) <= 0 && !demo) { foreach (var v in views) v.Play(Gesture.None); replay.Begin(); if (replay.Playing) sfx.Wipe(); hud.Say("", "", 0); starTime = 0; }
             if (demo && sim.Phase == Phase.MatchOver) Build(true, .6f);
             else if (mode == Mode.Play && sim.Phase == Phase.MatchOver) StartCoroutine(Through(Results));
@@ -171,9 +181,9 @@ namespace Padel
         static void Buttons(Gamepad g, ref ButtonControl held, ref PlayerInput q)
         {
             Button(g.buttonSouth, Ask.Any, ref held, ref q); Button(g.buttonNorth, Ask.Lob, ref held, ref q); Button(g.buttonEast, Ask.Smash, ref held, ref q); Button(g.buttonWest, Ask.Bandeja, ref held, ref q);
-            Button(g.leftShoulder, Ask.Backhand, ref held, ref q); Button(g.rightShoulder, Ask.Forehand, ref held, ref q); Button(g.rightTrigger, Ask.Bajada, ref held, ref q); q.ResetAim |= g.leftStickButton.wasPressedThisFrame;
+            Button(g.leftShoulder, Ask.Backhand, ref held, ref q); Button(g.rightShoulder, Ask.Drop, ref held, ref q); Button(g.rightTrigger, Ask.Bajada, ref held, ref q); q.ResetAim |= g.leftStickButton.wasPressedThisFrame;
         }
-        /// <summary>The left stick runs until a shot is loaded, then it aims until contact. A right stick takes the aim over and frees the left one.</summary>
+        /// <summary>The partner's pad: both sticks aim, a right stick takes the aim over.</summary>
         static void Sticks(Athlete p, Vector2 left, Vector2 right, bool pressed, ref bool rightUsed, ref PlayerInput q)
         {
             bool loading = pressed || p.Armed || p.Swing != Swing.None && !p.SwingHit; if (!loading || pressed) rightUsed = false; if (right.magnitude > .25f) rightUsed = true;
@@ -201,31 +211,31 @@ namespace Padel
             if (k != null)
             {
                 if (Profile.Web) { Button(k.aKey, Ask.Any, ref heldA, ref a); Button(k.sKey, Ask.Lob, ref heldA, ref a); Button(k.dKey, Ask.Smash, ref heldA, ref a); }
-                Button(k.spaceKey, Ask.Any, ref heldA, ref a); Button(k.jKey, Ask.Backhand, ref heldA, ref a); Button(k.kKey, Ask.Forehand, ref heldA, ref a); Button(k.lKey, Ask.Lob, ref heldA, ref a); Button(k.iKey, Ask.Smash, ref heldA, ref a); Button(k.bKey, Ask.Bandeja, ref heldA, ref a); Button(k.nKey, Ask.Bajada, ref heldA, ref a); a.ResetAim |= k.cKey.wasPressedThisFrame;
+                Button(k.spaceKey, Ask.Any, ref heldA, ref a); Button(k.jKey, Ask.Backhand, ref heldA, ref a); Button(k.kKey, Ask.Forehand, ref heldA, ref a); Button(k.lKey, Ask.Lob, ref heldA, ref a); Button(k.iKey, Ask.Smash, ref heldA, ref a); Button(k.bKey, Ask.Bandeja, ref heldA, ref a); Button(k.nKey, Ask.Bajada, ref heldA, ref a); a.ResetAim |= k.cKey.wasPressedThisFrame; Button(k.fKey, Ask.Drop, ref heldA, ref a);
             }
+            if (!touch.On && !Application.isMobilePlatform && Mouse.current != null) Button(Mouse.current.rightButton, Ask.Drop, ref heldA, ref a);
             if (heldA != null && !heldA.isPressed) { a.Release = true; heldA = null; }
             if (replay.Playing) { if (a.Press || start || touch.Tap) replay.Stop(); return; }
-            Sticks(me, left, right, a.Press, ref rightA, ref a);
+            Vector2 t = Vector2.zero;
             if (k != null)
-            {   // keys: WASD always runs, arrows slide the aim, so a short tap makes a small change
-                Vector2 m = Vector2.zero, t = Vector2.zero; if (Profile.Web) { } else { if (k.aKey.isPressed) m.x--; if (k.dKey.isPressed) m.x++; if (k.sKey.isPressed) m.y--; if (k.wKey.isPressed) m.y++; } a.Move += m;
+            {   // keys: WASD always runs, arrows slide the aim, so a short tap makes a small change. In a browser the arrows do both
+                Vector2 m = Vector2.zero; if (Profile.Web) { } else { if (k.aKey.isPressed) m.x--; if (k.dKey.isPressed) m.x++; if (k.sKey.isPressed) m.y--; if (k.wKey.isPressed) m.y++; } a.Move += m;
                 if (k.leftArrowKey.isPressed) t.x--; if (k.rightArrowKey.isPressed) t.x++; if (k.downArrowKey.isPressed) t.y--; if (k.upArrowKey.isPressed) t.y++;
-                if (Profile.Web && !(a.Press || me.Armed || me.Swing != Swing.None && !me.SwingHit)) { a.Move += t; t = Vector2.zero; }   // one hand: the arrows run, and aim while a shot is held
-                if (t != Vector2.zero) { var at = me.Aim; float s = 6.5f * Time.deltaTime; if (t.x != 0) at.x = Mathf.MoveTowards(at.x, t.x, s); if (t.y != 0) at.y = Mathf.MoveTowards(at.y, t.y, s); a.Aim = at; a.Steer = true; }
             }
+            Hands(left, right, t, ref a);
             a.Sprint = k != null && (k.leftShiftKey.isPressed || k.rightShiftKey.isPressed) || g != null && g.leftTrigger.ReadValue() > .4f || touch.On && touch.Move.magnitude > .97f;
             int order = k != null && k.eKey.wasPressedThisFrame || g != null && g.dpad.up.wasPressedThisFrame ? 1 : k != null && k.qKey.wasPressedThisFrame || g != null && g.dpad.down.wasPressedThisFrame ? -1 : 0;
             bool over = sim.Phase == Phase.Rally && sim.Drill == Drill.None && me.Plan.Valid && sim.NetTaken(me.Team); touch.Animate(over, me.Preparing ? me.Charge : 0, Time.deltaTime); if (over && !told && tips < 4) { tips++; hud.Chip(touch.On ? "Both at the net: lob" : padUsed ? "Both at the net: lob (Y)" : Profile.Web ? "Both at the net: lob (S)" : "Both at the net: lob (L)"); } told = over;
-            if (order != 0 && sim.Drill == Drill.None) { sim.Order(0, order); hud.Chip(order > 0 ? "Partner goes to the net" : "Partner stays back"); }
-            a.Move = Vector2.ClampMagnitude(a.Move, 1); sim.Feed(0, a);
+            if (duel != null && !room.Versus) order = 0; if (order != 0 && sim.Drill == Drill.None) { if (duel == null) sim.Order(0, order); hud.Chip(order > 0 ? "Partner goes to the net" : "Partner stays back"); }
+            a.Move = Vector2.ClampMagnitude(a.Move, 1); if (duel != null) { if (duel.Running && !ran) a = new PlayerInput { Cancel = true }; ran = duel.Running; duel.Input(a, order); return; } sim.Feed(0, a);
 
             // a second gamepad times and aims the partner, who keeps running alone
             var mate = sim.Players[1]; var g2 = pads.Count > 1 ? pads[1] : null; if (mate.Human != (g2 != null)) { sim.Feed(1, new PlayerInput { Cancel = true }); mate.Human = mate.AutoMove = g2 != null; heldB = null; }
-            if (g2 != null) { var b = new PlayerInput(); Buttons(g2, ref heldB, ref b); if (heldB != null && !heldB.isPressed) { b.Release = true; heldB = null; } Sticks(mate, g2.leftStick.ReadValue(), g2.rightStick.ReadValue(), b.Press, ref rightB, ref b); b.Move = Vector2.zero; sim.Feed(1, b); }
+            if (g2 != null) { var b = new PlayerInput(); Buttons(g2, ref heldB, ref b); if (heldB != null && !heldB.isPressed) { b.Release = true; heldB = null; } Sticks(mate, g2.leftStick.ReadValue(), g2.rightStick.ReadValue(), b.Press, ref rightB, ref b); if (b.Press && b.Ask == Ask.Drop) { b.Aim = SoftStart; b.Steer = true; } b.Move = Vector2.zero; sim.Feed(1, b); }
         }
         bool wantTouch, told; int tips;
         /// <summary>In a browser the way a person plays decides about the menus: a tablet that calls itself a computer still gets the large ones.</summary>
-        void Finger(bool on) { if (Ui.Touch == on) return; Ui.Touch = on; if (menu.IsOpen && mode == Mode.Menu) MainPage(); }
+        void Finger(bool on) { if (Ui.Touch == on) return; Ui.Touch = on; if (menu.IsOpen && mode == Mode.Menu) { if (link == null) MainPage(); else if (inLobby) OnlineLobby(); else WaitPage(); } }
 
         /// <summary>In the lobby the four players stand in front, so nobody plays behind them.</summary>
         bool Alone => mode == Mode.Menu && shot == 3 && stand.Count > 0 && !titleOn;
@@ -235,7 +245,7 @@ namespace Padel
             TitleStep(Profile.Step); if (!ready) return; float dt = Time.deltaTime;
             crowd.Tick(dt, cam); sfx.Tick(dt, sim.Phase == Phase.Rally, mode != Mode.Play && mode != Mode.Intro);
             if (replay.Playing) { ShowReplay(dt); return; }
-            if (paused) return; if (mode == Mode.Intro) IntroStep(dt); float body = dt * Rate * tension; flash -= dt; bool calm = sim.Phase == Phase.PreServe || sim.Phase == Phase.PointOver || sim.Phase == Phase.MatchOver;
+            if (paused) return; if (mode == Mode.Intro) IntroStep(dt); float body = dt * Rate * tension; flash -= dt; bool calm = sim.Phase == Phase.PreServe || sim.Phase == Phase.PointOver || sim.Phase == Phase.MatchOver; if (duel != null && !duel.Running && sim.Phase != Phase.PreServe && sim.Phase != Phase.MatchOver) body = 0;
             bool empty = Alone; if (!empty && near > 0 && mode != Mode.Menu) cam.nearClipPlane = near; for (int i = 0; i < 4; i++) if (views[i].gameObject.activeSelf == empty) views[i].gameObject.SetActive(!empty); if (ball.gameObject.activeSelf == empty) { ball.gameObject.SetActive(!empty); trail.Clear(); }
             if (!empty) for (int i = 0; i < 4; i++)
             {
@@ -252,9 +262,9 @@ namespace Padel
             bool live = sim.Phase == Phase.Rally && !demo; var plan = me != null ? me.Plan : default;
             landing.gameObject.SetActive(live && sim.Landing.z * me.Forward < 0); landing.position = new Vector3(sim.Landing.x, .012f, sim.Landing.z);
             spot.gameObject.SetActive(live && plan.Valid && me.Swing == Swing.None);
-            bool aiming = me != null && !demo && (me.Armed || sim.Phase == Phase.Rally && me.Swing != Swing.None && !me.SwingHit || sim.Phase == Phase.PreServe && sim.Server == me && sim.Drill == Drill.None); aim.gameObject.SetActive(aiming);
+            bool aiming = me != null && !demo && (me.Armed || sim.Phase == Phase.Rally && me.Swing != Swing.None && !me.SwingHit || sim.Phase == Phase.PreServe && sim.Server == me && sim.Drill == Drill.None); aiming &= !soft; aim.gameObject.SetActive(aiming);
             if (aiming) { aim.position = new Vector3(me.AimPoint.x, .016f, me.AimPoint.z); aim.Rotate(0, 0, 70 * dt, Space.Self); float p = me.Charge; aimMat.color = p >= MatchSim.SweetLow && p <= MatchSim.SweetHigh ? new Color(.3f, 1f, .45f, .95f) : new Color(1f, .55f, .2f, .9f); aim.localScale = Vector3.one * (1.5f - .5f * p); } if (plan.Valid) spot.position = new Vector3(plan.Stand.x, .014f, plan.Stand.z);
-            spotMat.color = me != null && me.Armed ? new Color(.3f, 1f, .45f, .85f) : new Color(1, 1, 1, .55f); landMat.color = new Color(.92f, 1f, .2f, .8f);
+            ShowSoft(dt); landMat.color = new Color(.92f, 1f, .2f, .8f);
             bool goalOn = sim.Drill == Drill.Targets && !demo && sim.Phase == Phase.Rally; target.gameObject.SetActive(goalOn); if (goalOn) { target.position = new Vector3(sim.Target.x, .02f, sim.Target.z); target.localScale = Vector3.one * (1 + .04f * Mathf.Sin(Time.time * 6)); }
 
             if (titleOn) { closeUp.enabled = false; target.gameObject.SetActive(false); return; } if (mode == Mode.Menu || mode == Mode.Results) { Stage(dt); closeUp.enabled = Time.frameCount < 6; target.gameObject.SetActive(false); return; } if (mode == Mode.Intro) return; cam.fieldOfView = view;
@@ -269,7 +279,7 @@ namespace Padel
         void ShowReplay(float dt)
         {
             if (!replay.Step(dt, out var f)) { trail.Clear(); camPos = CamGoal(out camLook); return; }
-            hud.Chip(touch.On ? "Replay  (tap to skip)" : padUsed ? "Replay  (A to skip)" : "Replay  (Space to skip)"); aim.gameObject.SetActive(false); landing.gameObject.SetActive(false); spot.gameObject.SetActive(false); closeUp.enabled = false; flashLight.enabled = false; hud.Quiet(true); float slow = dt * replay.Rate;
+            hud.Chip(touch.On ? "Replay  (tap to skip)" : padUsed ? "Replay  (A to skip)" : "Replay  (Space to skip)"); aim.gameObject.SetActive(false); dropMark.gameObject.SetActive(false); dropWave.gameObject.SetActive(false); dropPin.gameObject.SetActive(false); landing.gameObject.SetActive(false); spot.gameObject.SetActive(false); closeUp.enabled = false; flashLight.enabled = false; hud.Quiet(true); float slow = dt * replay.Rate;
             for (int i = 0; i < 4; i++) views[i].Render(f.players[i], sim, slow, f.ball, false, 0);
             ball.position = f.ball; trail.emitting = true; var hero = f.players[replay.Hero].Pos; float s = Mathf.Sign(hero.x + .01f), fz = replay.Hero < 2 ? 1 : -1;
             var goal = new Vector3(-s * 3.6f, 1.9f, hero.z * .25f + fz * 1.2f); var at = Vector3.Lerp(hero + Vector3.up * 1.25f, f.ball, .35f);
@@ -280,7 +290,7 @@ namespace Padel
         // Small window with the face of the player who won the point.
         void CloseUp(float dt)
         {
-            starTime -= dt; bool on = starTime > 0 && starTime < 1.42f && star; closeUp.enabled = on || Time.frameCount < 6; hud.Frame(on); if (!on) { if (starTime <= 0) star = null; return; }
+            starTime -= dt; bool on = starTime > 0 && starTime < 1.42f && star && !Profile.Slim; closeUp.enabled = on || Time.frameCount < 6 && !Profile.Slim; hud.Frame(on); if (!on) { if (starTime <= 0) star = null; return; }
             var h = star.Head.position + Vector3.up * .08f; var f = star.transform.forward; closeUp.transform.position = h + f * 1.35f + star.transform.right * -.45f; closeUp.transform.LookAt(h);
         }
 

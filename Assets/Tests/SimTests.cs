@@ -49,9 +49,9 @@ public class SimTests
     }
 
     // plays the human: loads before the ball, lets go in the green zone
-    static void Person(MatchSim m, float dt, ref float down, Vector2 aim, Ask ask = Ask.Any, float hold = .40f)
+    static void Person(MatchSim m, float dt, ref float down, Vector2 aim, Ask ask = Ask.Any, float hold = .40f, bool runs = true)
     {
-        var p = m.Players[0]; var i = new PlayerInput { Aim = aim, Steer = true, Ask = ask }; float left = p.Plan.Valid ? p.Plan.Time - m.Time : 9; bool serve = m.Phase == Phase.PreServe && m.Server == p && m.Drill == Drill.None;
+        var p = m.Players[0]; var i = new PlayerInput { Aim = aim, Steer = true, Ask = ask }; if (runs) { if (p.Plan.Valid) { var d = (p.Plan.Stand - p.Pos) * p.Forward; i.Move = Vector2.ClampMagnitude(new Vector2(d.x, d.z) * 2, 1); } } float left = p.Plan.Valid ? p.Plan.Time - m.Time : 9; bool serve = m.Phase == Phase.PreServe && m.Server == p && m.Drill == Drill.None;
         if (down < 0 && (serve || m.Phase == Phase.Rally && left < .9f && left > .3f && p.Swing == Swing.None && !p.Armed)) { down = m.Time; i.Press = true; } else if (down >= 0 && (m.Time - down > hold || left < .34f)) { down = -1; i.Release = true; }
         m.Feed(0, i); m.Tick(dt);
     }
@@ -110,6 +110,71 @@ public class SimTests
             }
         }
         Assert.Greater(chances, 10); return back / (float)chances;
+    }
+    // ---- the game over the internet
+    static byte[] Bytes(MatchSim m) { var w = new Wire().Write(); m.Sync(w); Assert.IsFalse(w.Bad); var b = new byte[w.N]; System.Buffer.BlockCopy(w.B, 0, b, 0, w.N); return b; }
+    static MatchSim Shared(uint luck, bool versus) { var m = new MatchSim(0, 1, true) { Even = versus, Luck = luck }; m.Players[versus ? 2 : 1].Human = true; return m; }
+    /// <summary>The controls of somebody who hits in time.</summary>
+    static PlayerInput Hands(MatchSim m, Athlete p, ref float down)
+    {
+        var i = new PlayerInput { Steer = true, Aim = new Vector2(Mathf.Sin(m.Time), .2f) }; if (p.Plan.Valid) { var d = (p.Plan.Stand - p.Pos) * p.Forward; i.Move = Vector2.ClampMagnitude(new Vector2(d.x, d.z) * 2, 1); } float left = p.Plan.Valid ? p.Plan.Time - m.Time : 9; bool serve = m.Phase == Phase.PreServe && m.Server == p;
+        if (down < 0 && (serve || m.Phase == Phase.Rally && left < .9f && left > .3f && p.Swing == Swing.None && !p.Armed)) { down = m.Time; i.Press = true; i.Ask = (int)(m.Time * 3) % 3 == 0 ? Ask.Drop : Ask.Any; } else if (down >= 0 && (m.Time - down > .4f || left < .34f || m.Time < down)) { down = -1; i.Release = true; } return i;
+    }
+    /// <summary>A match that is written down and restored in another object goes on in exactly the same way. Fails when a new value is missing in MatchState.</summary>
+    [TestCase(true)] [TestCase(false)] public void RestoredMatchGoesOnTheSame(bool versus)
+    {
+        int o = versus ? 2 : 1, tried = 0; var m = Shared(77, versus); var twin = Shared(5, versus); float a = -1, b = -1; int check = 0;
+        for (int k = 0; k < 120 * 90 && m.Phase != Phase.MatchOver; k++)
+        {
+            var x = Move6.From(Hands(m, m.Players[0], ref a), 0); var y = Move6.From(Hands(m, m.Players[o], ref b), 0); m.Apply(0, x); m.Apply(o, y); m.Step();
+            if (check > 0) { twin.Apply(0, x); twin.Apply(o, y); twin.Step(); if (--check == 0) { tried++; CollectionAssert.AreEqual(Bytes(m), Bytes(twin), "after " + m.Time + " s"); } } else { var s = Bytes(m); Assert.Less(s.Length, 900); twin.Sync(new Wire().Read(s, 0, s.Length)); check = 61; }
+        }
+        Assert.Greater(tried, 100);
+    }
+    /// <summary>Two copies of a match, joined by a slow line that loses packets, tell the same points.</summary>
+    [TestCase(true, 0, 0f)] [TestCase(true, 6, .05f)] [TestCase(false, 6, .05f)] public void BothComputersSeeTheSameMatch(bool versus, int late, float loss)
+    {
+        Duel h = new Duel(true, versus, 99, true, 1, .5f, .9f, 1.1f), g = new Duel(false, versus, 1, true, 1, .5f, .9f, 1.1f); var r = new System.Random(3); var line = new System.Collections.Generic.List<(int at, Duel to, byte[] b)>(); int now = 0;
+        void Join(Duel from, Duel to) => from.Send = w => { if (r.NextDouble() < loss) return; var b = new byte[w.N]; System.Buffer.BlockCopy(w.B, 0, b, 0, w.N); line.Add((now + late + r.Next(2), to, b)); }; Join(h, g); Join(g, h); string p = "", q = ""; h.Show.OnPoint += (t, why, game) => p += t; g.Show.OnPoint += (t, why, game) => q += g.Turned ? 1 - t : t;
+        float a = -1, b2 = -1; h.Ready = g.Ready = true; for (; now < 60 * 90; now++)
+        {
+            for (int i = 0; i < line.Count; i++) if (line[i].at <= now) { var e = line[i]; line.RemoveAt(i--); e.to.Receive(e.b, 0, e.b.Length); }
+            h.Input(Hands(h.Show, h.Me, ref a), 0); h.Advance(1 / 60f); g.Input(Hands(g.Show, g.Me, ref b2), 0); g.Advance(1 / 60f);
+        }
+        Assert.Greater(p.Length, 4); Assert.LessOrEqual(Mathf.Abs(p.Length - q.Length), 1); int n = Mathf.Min(p.Length, q.Length); Assert.AreEqual(p.Substring(0, n), q.Substring(0, n)); Assert.Less(h.LatePresses, 8);
+    }
+    /// <summary>Broken packets are refused without disturbing the match.</summary>
+    [Test] public void NonsenseFromTheLineIsHarmless()
+    {
+        var g = new Duel(false, true, 1, true, 1, .5f, .9f, 1.1f) { Ready = true, Id = 0 }; var h = new Duel(true, true, 1, true, 1, .5f, .9f, 1.1f) { Ready = true, Id = 0 }; var r = new System.Random(1); var b = new byte[1200]; g.Send = h.Send = w => { };
+        for (int k = 0; k < 3000; k++) { r.NextBytes(b); b[0] = 0; b[5] = 0; int n = r.Next(0, 1200); g.Receive(b, 0, n); h.Receive(b, 0, n); g.Advance(1 / 60f); h.Advance(1 / 60f); } Assert.Pass();
+    }
+    /// <summary>Share of the balls for the person that come back over the net.</summary>
+    static float Returns(bool runs, float forgive)
+    {
+        int balls = 0, back = 0;
+        for (int seed = 1; seed <= 5; seed++)
+        {
+            var m = new MatchSim(0, seed, true) { Difficulty = .5f, Forgive = forgive }; var p = m.Players[0]; float down = -1; bool his = false; m.OnHit += (h, s) => { if (h == p && his) { balls++; back++; } his = false; }; m.OnPoint += (t, r, g) => { if (his) balls++; his = false; };
+            for (int k = 0; k < 60 * 180 && m.Phase != Phase.MatchOver; k++) { if (m.Phase == Phase.Rally && m.HitTeam == 1 && p.Plan.Valid) his = true; Person(m, 1 / 60f, ref down, new Vector2(.4f, 0), Ask.Any, .4f, runs); }
+        }
+        Assert.Greater(balls, 20); return back / (float)balls;
+    }
+    /// <summary>Nobody runs for the person: who stays where he is loses most of the balls, who runs keeps most of them.</summary>
+    [TestCase(.45f, .5f)] [TestCase(.2f, .45f)] public void ThePersonHasToRun(float forgive, float most) { float run = Returns(true, forgive), stay = Returns(false, forgive); Assert.Greater(run, .75f); Assert.Less(stay, most); Assert.Greater(run - stay, .3f); }
+    /// <summary>A soft ball short over the net: opponents far back do not get there, opponents at the net do.</summary>
+    [Test] public void ASoftBallBeatsOpponentsWhoAreFarAway()
+    {
+        int Won(float z) { int won = 0; for (int seed = 1; seed <= 12; seed++) { var m = new MatchSim(0, seed, true) { Difficulty = .55f, Forgive = .45f }; var p = m.Players[0]; float down = -1; int point = -1; bool soft = false; m.OnPoint += (t, r, g) => { if (soft && point < 0) point = t; }; m.OnHit += (h, s) => { if (h == p && s == Shot.Drop) soft = true; else if (soft && point < 0) point = 1; };
+            for (int k = 0; k < 60 * 60 && point < 0; k++) { if (!soft && p.Plan.Valid) foreach (var o in m.Players) if (o.Team == 1) { o.Pos = new Vector3(Mathf.Sign(o.Pos.x) * 2.4f, 0, z); o.Velocity = Vector3.zero; } Person(m, 1 / 60f, ref down, new Vector2(0, -.6f), Ask.Drop); } if (point == 0) won++; } return won; }
+        int far = Won(8.2f), near = Won(2.5f); Assert.GreaterOrEqual(far, 7, "far " + far); Assert.LessOrEqual(near, 3, "near " + near);
+    }
+    /// <summary>On a fast screen there are several pictures for one step of the match: the kind of shot must not get lost between them.</summary>
+    [TestCase(Ask.Drop)] [TestCase(Ask.Lob)] [TestCase(Ask.Smash)] public void AFastScreenDoesNotForgetTheShot(Ask ask)
+    {
+        var m = new MatchSim(0, 3, true); var p = m.Players[0]; for (int k = 0; k < 30; k++) { m.Feed(0, new PlayerInput()); m.Tick(1 / 60f); }
+        m.Feed(0, new PlayerInput { Press = true, Ask = ask }); m.Feed(0, new PlayerInput()); m.Feed(0, new PlayerInput()); m.Tick(1 / 60f); m.Tick(1 / 60f); Assert.IsTrue(p.Preparing); Assert.AreEqual(ask, p.Ask);
+        m.Feed(0, new PlayerInput { Release = true }); m.Tick(1 / 60f); m.Feed(0, new PlayerInput { Press = true }); m.Feed(0, new PlayerInput()); m.Tick(1 / 60f); m.Tick(1 / 60f); Assert.AreEqual(Ask.Any, p.Ask);
     }
     [Test] public void WithoutAPressTheBallIsLost() { Assert.AreEqual(0, Lazy(1)); Assert.AreEqual(0, Lazy(0)); }
 }

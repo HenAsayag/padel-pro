@@ -62,7 +62,7 @@ namespace Padel
         /// <summary>The reason a swing missed, in two words.</summary>
         public void Missed(Miss m)
         {
-            string a = m switch { Miss.TooEarly => "Too early", Miss.TooLate => "Too late", Miss.OutOfReach => "Out of reach", Miss.WrongShot => "Wrong shot", Miss.NoSwing => "No swing", _ => "" }; if (a.Length > 0) Chip(a);
+            string a = m switch { Miss.TooEarly => "Too early", Miss.TooLate => "Too late", Miss.OutOfReach => "Run to the ball", Miss.WrongShot => "Wrong shot", Miss.NoSwing => "No swing", _ => "" }; if (a.Length > 0) Chip(a);
         }
         public void DrillCard(string name, string text, string score) { Ui.Put(drillName, name); Ui.Put(drillText, text); Ui.Put(drillScore, score); }
 
@@ -77,7 +77,7 @@ namespace Padel
                 if (m.Score.Winner < 0) { string who(Athlete a) => Profile.Name(Who[a.Index]); if (m.Phase == Phase.PreServe || m.Phase == Phase.Serving) line = "Serving: " + who(m.Server); string big = m.Score.MatchPoint(0) ? "Match point for us" : m.Score.MatchPoint(1) ? "Match point for them" : m.Score.SetPoint(0) ? "Set point for us" : m.Score.SetPoint(1) ? "Set point for them" : m.Score.GoldenPoint ? "Golden point" : m.Score.TieBreak ? "Tie-break" : m.Score.GamePoint(0) ? "Game point for us" : m.Score.GamePoint(1) ? "Game point for them" : m.Score.Deuce ? "Deuce" : ""; line = line.Length > 0 && big.Length > 0 ? big + "   |   " + line : big + line; }
             }
             if (line != lastLine) { lastLine = line; Ui.Put(state, line); stateBox.gameObject.SetActive(line.Length > 0); }
-            breath = me != null ? me.Breath : 1; bool c = me != null && (me.Preparing || me.Pending > 0); if (charge.gameObject.activeSelf != c) charge.gameObject.SetActive(c); if (c) { fill.rectTransform.sizeDelta = new Vector2(Meter * me.Charge, 14); fill.color = me.Over > 0 ? new Color(1, .22f, .18f) : me.Charge >= MatchSim.SweetLow && me.Charge <= MatchSim.SweetHigh ? new Color(.35f, 1, .5f) : new Color(1, .93f, .78f); }
+            breath = me != null ? me.Breath : 1; bool c = me != null && (me.Preparing || me.Pending > 0); if (charge.gameObject.activeSelf != c) charge.gameObject.SetActive(c); if (c) { fill.rectTransform.sizeDelta = new Vector2(Meter * me.Charge, 14); fill.color = me.Ask == Ask.Drop ? me.Charge >= .5f ? new Color(.35f, 1, .5f) : new Color(1, .93f, .78f) : me.Over > 0 ? new Color(1, .22f, .18f) : me.Charge >= MatchSim.SweetLow && me.Charge <= MatchSim.SweetHigh ? new Color(.35f, 1, .5f) : new Color(1, .93f, .78f); }
         }
         /// <summary>Hides the meter and the key line during a replay and frames the small face picture.</summary>
         public void Veil(bool on) => play.alpha = on ? 0 : 1;

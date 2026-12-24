@@ -89,7 +89,7 @@ namespace Padel
             page = Ui.Node(canvas.transform, "Page", top, new Vector2(64, 0), new Vector2(620, 900)); card = Ui.Node(canvas.transform, "Card", new Vector2(1, 0), new Vector2(-64, 74), new Vector2(560, 300));
             sheet = Ui.Node(page, "Sheet", top, Vector2.zero, Vector2.zero); brand = Ui.Label(page, "PADEL PRO", 22, Ui.Accent, TextAnchor.MiddleLeft, top, new Vector2(0, -44), new Vector2(600, 34), true); cursor = Ui.Box(page, "Selection", top, Vector2.zero, new Vector2(600, 50), Ui.Accent); title = Ui.Label(page, "", 62, Color.white, TextAnchor.MiddleLeft, top, new Vector2(0, -76), new Vector2(900, 78), true); sub = Ui.Label(page, "", 24, Ui.Soft, TextAnchor.MiddleLeft, top, new Vector2(0, -154), new Vector2(900, 36));
             help = Ui.Label(canvas.transform, "", 22, Ui.Soft, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(72, 66), new Vector2(900, 34)); keys = Ui.Label(canvas.transform, "", 19, Ui.Faint, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(72, 30), new Vector2(900, 30));
-            box = Ui.Box(canvas.transform, "Edit", Vector2.one * .5f, Vector2.zero, new Vector2(720, 250), new Color(.09f, .098f, .118f, .99f)); boxTitle = Ui.Label(box.transform, "", 28, Ui.Soft, TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(0, -28), new Vector2(680, 40)); var line = Ui.Box(box.transform, "Line", Vector2.one * .5f, new Vector2(0, -6), new Vector2(620, 74), Ui.Row); boxText = Ui.Label(line.transform, "", 38, Color.white, TextAnchor.MiddleCenter, Vector2.one * .5f, Vector2.zero, new Vector2(600, 60), true); Ui.Label(box.transform, Ui.Touch ? "Confirm on the keyboard to save" : "Enter saves, Esc cancels", 20, Ui.Faint, TextAnchor.MiddleCenter, new Vector2(.5f, 0), new Vector2(0, 22), new Vector2(680, 30)); box.gameObject.SetActive(false);
+            box = Ui.Box(canvas.transform, "Edit", Vector2.one * .5f, Vector2.zero, new Vector2(720, 250), new Color(.09f, .098f, .118f, .99f)); boxTitle = Ui.Label(box.transform, "", 28, Ui.Soft, TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(0, -28), new Vector2(680, 40)); var line = Ui.Box(box.transform, "Line", Vector2.one * .5f, new Vector2(0, -6), new Vector2(620, 74), Ui.Row); boxLine = line.rectTransform; boxText = Ui.Label(line.transform, "", 38, Color.white, TextAnchor.MiddleCenter, Vector2.one * .5f, Vector2.zero, new Vector2(600, 60), true); boxHint = Ui.Label(box.transform, Ui.Touch ? "Confirm on the keyboard to save" : "Enter confirms, Esc cancels", 20, Ui.Faint, TextAnchor.MiddleCenter, new Vector2(.5f, 0), new Vector2(0, 22), new Vector2(680, 30)); box.gameObject.SetActive(false);
             var eb = Ui.Box(canvas.transform, "Back", new Vector2(0, 1), new Vector2(48, -24), new Vector2(220, 92), Ui.Panel); eb.raycastTarget = true; exit = eb.rectTransform; exitText = Ui.Label(exit, "<  Back", 34, Color.white, TextAnchor.MiddleCenter, Vector2.one * .5f, Vector2.zero, new Vector2(220, 90), true);
             var eh = exit.gameObject.AddComponent<Hover>(); eh.over = () => { }; eh.click = _ => { if (Editing || back == null) return; Sound?.Invoke(3); back(); };
             Close();
@@ -131,7 +131,7 @@ namespace Padel
                 else
                 {
                     float mid = w - 220; it.name = Ui.Label(it.rt, r.Name(), 26, Ui.Soft, TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(0, -h * .10f), new Vector2(mid, h * .34f)); it.value = Ui.Label(it.rt, "", 35, Color.white, TextAnchor.MiddleCenter, new Vector2(.5f, 0), new Vector2(0, h * (r.Fill != null ? .20f : .12f)), new Vector2(mid, h * .42f), true);
-                    if (r.Go == null) foreach (int e in new[] { 0, 1 }) { var b = Ui.Box(it.rt, "Arrow", new Vector2(e, .5f), new Vector2(e == 0 ? 10 : -10, 0), new Vector2(96, h - 20), new Color(1, 1, 1, .12f)); Ui.Label(b.transform, r.Fill != null ? e == 0 ? "–" : "+" : e == 0 ? "<" : ">", 56, Ui.Accent, TextAnchor.MiddleCenter, Vector2.one * .5f, new Vector2(0, 4), new Vector2(90, 70), true); }
+                    if (r.Go == null && r.Step != null) foreach (int e in new[] { 0, 1 }) { var b = Ui.Box(it.rt, "Arrow", new Vector2(e, .5f), new Vector2(e == 0 ? 10 : -10, 0), new Vector2(96, h - 20), new Color(1, 1, 1, .12f)); Ui.Label(b.transform, r.Fill != null ? e == 0 ? "–" : "+" : e == 0 ? "<" : ">", 56, Ui.Accent, TextAnchor.MiddleCenter, Vector2.one * .5f, new Vector2(0, 4), new Vector2(90, 70), true); }
                     else { var b = Ui.Box(it.rt, "Edit", new Vector2(1, .5f), new Vector2(-10, 0), new Vector2(150, h - 20), new Color(1, 1, 1, .12f)); Ui.Label(b.transform, "Edit", 29, Ui.Accent, TextAnchor.MiddleCenter, Vector2.one * .5f, Vector2.zero, new Vector2(140, 50), true); }
                     if (r.Fill != null) { it.wideFill = mid - 60; var bg = Ui.Box(it.rt, "Track", new Vector2(.5f, 0), new Vector2(0, 14), new Vector2(it.wideFill, 10), new Color(1, 1, 1, .16f)); it.fill = Ui.Box(bg.transform, "Fill", new Vector2(0, .5f), Vector2.zero, new Vector2(it.wideFill, 10), Ui.Accent); }
                 }
@@ -142,7 +142,7 @@ namespace Padel
         /// <summary>Shows a page. dim: 0 keeps the 3D picture bright, 1 darkens all of it (pause).</summary>
         public void Open(string name, string under, IList<Row> rows, Action onBack, int start = 0, Action<RectTransform> left = null)
         {
-            draw = left; shown = rows; Canvas.ForceUpdateCanvases(); shape = Shape(); tiled = rows.Count > 0 && rows[0].Part != Part.Line; cursorSet = false; cursor.gameObject.SetActive(!Ui.Touch);
+            if (editing != null) EndEdit(false); draw = left; shown = rows; Canvas.ForceUpdateCanvases(); shape = Shape(); tiled = rows.Count > 0 && rows[0].Part != Part.Line; cursorSet = false; cursor.gameObject.SetActive(!Ui.Touch);
             bool fresh = name != Title || !IsOpen; Title = name; under0 = under; IsOpen = true; canvas.gameObject.SetActive(true); back = onBack; Ui.Put(title, name); Ui.Put(sub, under); foreach (var i in items) Destroy(i.rt.gameObject); items.Clear(); for (int i = card.childCount - 1; i >= 0; i--) Destroy(card.GetChild(i).gameObject); for (int i = sheet.childCount - 1; i >= 0; i--) Destroy(sheet.GetChild(i).gameObject);
             float h = Mathf.Min(66, 575f / rows.Count), y = -218; compact = h < 60;
             bool two = Ui.Touch; bool away = two && !tiled && onBack != null; exit.gameObject.SetActive(away); help.gameObject.SetActive(!two && !tiled); keys.gameObject.SetActive(!tiled); brand.gameObject.SetActive(!two && !tiled); shade.enabled = !tiled; low.enabled = high.enabled = tiled; page.sizeDelta = new Vector2(620, 900); shade.rectTransform.sizeDelta = new Vector2(two ? 1700 : 1180, 2000);
@@ -157,12 +157,14 @@ namespace Padel
                 var hov = it.rt.gameObject.AddComponent<Hover>(); int k = items.Count; hov.over = () => { if (Index != k && (Time.unscaledTime - mouseMoved < .15f || Application.isMobilePlatform)) { Select(k); Sound?.Invoke(0); } }; hov.click = u => { if (Editing) return; Select(k); if (r.Tabs != null) { int to = Mathf.Clamp((int)(u * r.Tabs.Length), 0, r.Tabs.Length - 1); if (to != r.Tab()) Step(to - r.Tab()); } else if (r.On != null) Step(1); else if (r.Step != null && (r.Go == null || u > .5f)) Step(u > .5f && u < .745f ? -1 : 1); else Go(); };
                 items.Add(it); y -= h;
             }
-            Index = -1; if (rows.Count > 0) Select(Mathf.Clamp(start, 0, rows.Count - 1)); if (left != null) left(card); for (int i = 0; i < items.Count; i++) if (fresh && !two) items[i].slide = 1 + i * .16f; if (fresh) open = 0; Refresh(); Ui.Put(keys, two ? "" : onBack == null ? "Arrows to choose   |   Enter to confirm" : "Arrows to choose and change   |   Enter to confirm   |   Esc to go back");
+            Index = -1; if (rows.Count > 0) Select(Mathf.Clamp(start, 0, rows.Count - 1)); if (left != null) left(card); for (int i = 0; i < items.Count; i++) if (fresh && !two) items[i].slide = 1 + i * .16f; if (fresh) open = 0; Refresh(); Ui.Put(keys, two ? "" : onBack == null ? (items.Exists(q => q.row.Step != null) ? "Arrows to choose and change   |   Enter to confirm" : "Arrows to choose   |   Enter to confirm") : "Arrows to choose and change   |   Enter to confirm   |   Esc to go back");
         }
         /// <summary>Screen position inside a row (0 left, 1 right), or of the back button for row -1; for the automatic check.</summary>
         public Vector2 Where(int row, float u = .5f) { var r = row < 0 ? exit : items[row].rt; return r.TransformPoint(new Vector3((u - r.pivot.x) * r.rect.width, (.5f - r.pivot.y) * r.rect.height)); }
-        public void Close() { IsOpen = false; canvas.gameObject.SetActive(false); Title = ""; }
-        public void Refresh() { foreach (var i in items) { Ui.Put(i.name, i.row.Name()); if (i.room > 0) { Ui.Put(i.value, i.row.Value()); Shrink(i.value, i.size, i.room); continue; } if (i.value) Ui.Put(i.value, i.row.Fill != null || i.finger ? Fit(i) : "<  " + i.row.Value() + "  >"); if (i.fill) i.fill.rectTransform.sizeDelta = new Vector2(Mathf.Max(8, i.wideFill * i.row.Fill()), i.finger ? 10 : 8); if (i.tabs != null) for (int t = 0; t < i.tabs.Length; t++) { bool on = t == i.row.Tab(); i.tabs[t].color = on ? Ui.Accent : Ui.Row; i.tabText[t].color = on ? Ui.Ink : Ui.Soft; } } }
+        /// <summary>Changes only the line under the heading.</summary>
+        public void Under(string s) { under0 = s; Ui.Put(sub, s); }
+        public void Close() { if (editing != null) EndEdit(false); IsOpen = false; canvas.gameObject.SetActive(false); Title = ""; }
+        public void Refresh() { foreach (var i in items) { Ui.Put(i.name, i.row.Name()); if (i.room > 0) { Ui.Put(i.value, i.row.Value()); Shrink(i.value, i.size, i.room); continue; } if (i.value) Ui.Put(i.value, i.row.Fill != null || i.finger ? Fit(i) : i.row.Step == null ? i.row.Value() : "<  " + i.row.Value() + "  >"); if (i.fill) i.fill.rectTransform.sizeDelta = new Vector2(Mathf.Max(8, i.wideFill * i.row.Fill()), i.finger ? 10 : 8); if (i.tabs != null) for (int t = 0; t < i.tabs.Length; t++) { bool on = t == i.row.Tab(); i.tabs[t].color = on ? Ui.Accent : Ui.Row; i.tabText[t].color = on ? Ui.Ink : Ui.Soft; } } }
         static string Fit(Item i) { var s = i.row.Value(); if (i.finger) i.value.fontSize = s.Length > 14 ? 25 : 35; return s; }
         float mouseMoved = -9;
         Image cursor; bool cursorSet; Vector2 cursorAt, cursorSize;
@@ -182,12 +184,12 @@ namespace Padel
         /// With options in the list: a panel over the lower part of the lobby where one of them is chosen.</summary>
         void Lobby(IList<Row> rows)
         {
-            float W = SheetWidth, H = shape.y; int options = 0, tabs = 0, chip = 0, option = 0; float print = 0; foreach (var r in rows) { if (r.Part == Part.Option) options++; if (r.Part == Part.Nav) { tabs++; title.fontSize = 29; title.font = Ui.Bold; title.text = r.Name(); print += title.preferredWidth; } } Ui.Put(title, Title);
+            float W = SheetWidth, H = shape.y; int options = 0, tabs = 0, chip = 0, option = 0; float print = 0, lead = 0; foreach (var r in rows) { if (r.Part == Part.Option) options++; if (r.Part == Part.Nav) { tabs++; title.fontSize = 29; title.font = Ui.Bold; title.text = r.Name(); print += title.preferredWidth; if (r.Strong) lead = title.preferredWidth; } } Ui.Put(title, Title); int navSize = Mathf.Clamp((int)(29 * (SheetWidth - 262 - 16 * tabs) / Mathf.Max(1, print)), 20, 29); print *= navSize / 29f; lead *= navSize / 29f;
             float panel = H * .40f, gap = 18, playW = Mathf.Clamp(W * .33f, 360, 600), chipW = W - playW - 4 * 16, x = 0; float[] share = { .30f, .23f, .20f, .27f };
             title.fontSize = options > 0 ? 44 : 42; title.rectTransform.anchoredPosition = new Vector2(0, options > 0 ? -panel - 14 : -10); sub.fontSize = 22; sub.rectTransform.anchoredPosition = new Vector2(2, -65);
             if (options > 0) { var p = Ui.Box(sheet, "Panel", new Vector2(0, 1), new Vector2(-padL - 200, -panel), new Vector2(shape.x + 400, H - panel + 80), new Color(Ui.Panel.r, Ui.Panel.g, Ui.Panel.b, 1)); p.pixelsPerUnitMultiplier = .6f; p.raycastTarget = true; }
             else Ui.Label(sheet, "VS", 84, Color.white, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(shape.x * .5f - padL - 100, -H * .47f + 50), new Vector2(200, 100), true, true);
-            float air = tabs > 0 ? Mathf.Clamp((W - 262 - print) / tabs, 12, 44) : 0, nav = W - print - air * tabs + air * .5f;
+            float air = tabs > 0 ? Mathf.Clamp((W - 262 - print) / tabs, 12, 44) : 0, nav = W - print - air * tabs + air * .5f, begin = nav; if (lead > 0) nav += lead + air;
             for (int k = 0; k < rows.Count; k++)
             {
                 var r = rows[k]; int id = k; var it = new Item { row = r }; Rect q = default; var at = r.Part;
@@ -196,7 +198,7 @@ namespace Padel
                 if (at == Part.Play || at == Part.Done) { it.name = Ui.Label(it.rt, r.Name(), at == Part.Play ? 70 : 34, Ui.Ink, TextAnchor.MiddleCenter, mid, Vector2.zero, q.size, true); }
                 else if (at == Part.Nav)
                 {
-                    it.name = Ui.Label(it.rt, r.Name(), 29, Color.white, TextAnchor.MiddleCenter, mid, Vector2.zero, new Vector2(100, 60), true, true); float w = it.name.preferredWidth + air; q = new Rect(nav, 4, w, 84); nav += w; it.rt.sizeDelta = q.size; it.name.rectTransform.sizeDelta = q.size;
+                    it.name = Ui.Label(it.rt, r.Name(), navSize, Color.white, TextAnchor.MiddleCenter, mid, Vector2.zero, new Vector2(100, 60), true, true); float w = it.name.preferredWidth + air; q = new Rect(r.Strong ? begin : nav, 4, w, 84); if (!r.Strong) nav += w; it.rt.sizeDelta = q.size; it.name.rectTransform.sizeDelta = q.size;
                 }
                 else if (at == Part.Chip)
                 {
@@ -232,7 +234,7 @@ namespace Padel
         /// <summary>Movement and colours of the lobby.</summary>
         void Lively(Item t, float g)
         {
-            var r = t.row; float mark = Mathf.Max(g, t.press * .6f); t.back.color = Dress(t, mark); if (t.edge) t.edge.color = new Color(Ui.Accent.r, Ui.Accent.g, Ui.Accent.b, g); if (r.Part == Part.Nav) t.name.color = Color.Lerp(Color.white, Ui.Accent, mark); t.rt.localScale = Vector3.one * (1 - .035f * t.press);
+            var r = t.row; float mark = Mathf.Max(g, t.press * .6f); t.back.color = Dress(t, mark); if (t.edge) t.edge.color = new Color(Ui.Accent.r, Ui.Accent.g, Ui.Accent.b, g); if (r.Part == Part.Nav) t.name.color = r.Strong ? Color.Lerp(Ui.Accent, Color.white, mark) : Color.Lerp(Color.white, Ui.Accent, mark); t.rt.localScale = Vector3.one * (1 - .035f * t.press);
             if (r.Follow != null) { var s = r.Follow() / Mathf.Max(.01f, canvas.scaleFactor); var q = r.Place; q.x = s.x - padL - q.width * .5f; q.y = Mathf.Max(90, shape.y - s.y - q.height); r.Place = q; t.rt.anchoredPosition = new Vector2(q.x, -q.y); }
         }
         /// <summary>The tile that lies in a direction, or -1. x to the right, y up.</summary>
@@ -247,16 +249,23 @@ namespace Padel
             return best;
         }
         void Select(int k) { if (k == Index) return; Index = k; Ui.Put(help, items[k].row.Help); items[k].row.Focus?.Invoke(); }
-        void Step(int d) { var it = items[Index]; it.press = 1; it.row.Step(d); Sound?.Invoke(1); Refresh(); if (draw != null) { for (int i = card.childCount - 1; i >= 0; i--) Destroy(card.GetChild(i).gameObject); for (int i = sheet.childCount - 1; i >= 0; i--) Destroy(sheet.GetChild(i).gameObject); draw(card); } }
+        void Step(int d) { var it = items[Index]; if (it.row.Step == null) return; it.press = 1; it.row.Step(d); Sound?.Invoke(1); Refresh(); if (draw != null) { for (int i = card.childCount - 1; i >= 0; i--) Destroy(card.GetChild(i).gameObject); for (int i = sheet.childCount - 1; i >= 0; i--) Destroy(sheet.GetChild(i).gameObject); draw(card); } }
         void Go() { var r = items[Index].row; if (r.Go != null) { Sound?.Invoke(2); r.Go(); } else if (r.Step != null) Step(1); }
 
         /// <summary>Asks for a short text, for example a player's name.</summary>
-        public void Edit(string what, string text, Action<string> ok)
+        public void Edit(string what, string text, Action<string> ok, bool code = false)
         {
-            editing = text; done = ok; Ui.Put(boxTitle, what); box.gameObject.SetActive(true); box.transform.SetAsLastSibling(); if (Application.isMobilePlatform) board = TouchScreenKeyboard.Open(text, TouchScreenKeyboardType.Default, false, false); else if (Keyboard.current != null) { typing = Keyboard.current; typing.onTextInput += Typed; }
+            editing = text; done = ok; digits = code; Ui.Put(boxTitle, what); box.gameObject.SetActive(true); box.transform.SetAsLastSibling(); if (code && Ui.Touch) Pad(true); else if (Application.isMobilePlatform) board = TouchScreenKeyboard.Open(text, code ? TouchScreenKeyboardType.NumberPad : TouchScreenKeyboardType.Default, false, false); else if (Keyboard.current != null) { typing = Keyboard.current; typing.onTextInput += Typed; }
         }
-        void Typed(char c) { if (editing != null && !char.IsControl(c) && editing.Length < 12) editing += c; }
-        void EndEdit(bool keep) { if (typing != null) typing.onTextInput -= Typed; typing = null; var s = editing; editing = null; board = null; box.gameObject.SetActive(false); if (keep) done(s); Refresh(); }
+        /// <summary>Own keys for the code: large, always there, and the same on every phone.</summary>
+        void Pad(bool on)
+        {
+            box.rectTransform.sizeDelta = new Vector2(on ? 880 : 720, on ? 660 : 250); boxTitle.rectTransform.anchoredPosition = new Vector2(0, on ? -22 : -28); boxLine.anchoredPosition = new Vector2(0, on ? 225 : -6); boxHint.enabled = !on; if (pad) Destroy(pad.gameObject); if (!on) return; pad = Ui.Node(box.transform, "Pad", new Vector2(0, 1), new Vector2(30, -170), new Vector2(820, 470));
+            void Key(string s, int x, int y, int w, int h, Action go) { bool main = s == "Join"; var k = Ui.Box(pad, "Key", new Vector2(0, 1), new Vector2(x * 208, -y * 117), new Vector2(w * 208 - 12, h * 117 - 11), main ? Ui.Accent : Ui.Row); k.raycastTarget = true; Ui.Label(k.transform, s, s.Length > 1 ? 34 : 46, main ? Ui.Ink : Color.white, TextAnchor.MiddleCenter, Vector2.one * .5f, Vector2.zero, new Vector2(w * 208 - 20, 70), true); var v = k.gameObject.AddComponent<Hover>(); float t = 0; v.down = () => { t = Time.unscaledTime; k.transform.localScale = Vector3.one * .95f; }; v.over = () => { }; v.click = _ => { k.transform.localScale = Vector3.one; Sound?.Invoke(0); go(); }; }
+            for (int i = 0; i < 9; i++) { char c = (char)('1' + i); Key(c.ToString(), i % 3, i / 3, 1, 1, () => Typed(c)); } Key("0", 0, 3, 3, 1, () => Typed('0')); Key("Delete", 3, 0, 1, 1, () => { if (editing.Length > 0) editing = editing.Substring(0, editing.Length - 1); }); Key("Cancel", 3, 1, 1, 1, () => EndEdit(false)); Key("Join", 3, 2, 1, 2, () => { if (editing.Length == 8) EndEdit(true); });
+        }
+        RectTransform pad, boxLine; Text boxHint; bool digits; void Typed(char c) { if (editing != null && !char.IsControl(c) && (digits ? c >= '0' && c <= '9' && editing.Length < 8 : editing.Length < 12)) editing += c; }
+        void EndEdit(bool keep) { if (typing != null) typing.onTextInput -= Typed; typing = null; var s = editing; editing = null; board = null; if (pad) Pad(false); box.gameObject.SetActive(false); if (keep) done(s); Refresh(); }
 
         /// <summary>Navigation for this frame: x and y are -1, 0 or 1 while held; ok and no are presses.</summary>
         public void Drive(int x, int y, bool ok, bool no, float dt)
@@ -265,8 +274,8 @@ namespace Padel
             if (editing != null)
             {
                 if (board != null) { editing = board.text; if (board.status != TouchScreenKeyboard.Status.Visible) { EndEdit(board.status == TouchScreenKeyboard.Status.Done); return; } }
-                var k = Keyboard.current; if (k != null) { if (k.backspaceKey.wasPressedThisFrame && editing.Length > 0) editing = editing.Substring(0, editing.Length - 1); if (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) { EndEdit(true); return; } if (k.escapeKey.wasPressedThisFrame) { EndEdit(false); return; } }
-                Ui.Put(boxText, editing + (Mathf.Repeat(Time.unscaledTime, 1) < .5f ? "|" : " ")); return;
+                var k = Keyboard.current; if (k != null) { if (k.backspaceKey.wasPressedThisFrame && editing.Length > 0) editing = editing.Substring(0, editing.Length - 1); if (k.vKey.wasPressedThisFrame && (k.ctrlKey.isPressed || k.leftMetaKey.isPressed || k.rightMetaKey.isPressed)) foreach (char c in GUIUtility.systemCopyBuffer ?? "") Typed(c); if ((k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) && (!digits || editing.Length == 8)) { EndEdit(true); return; } if (k.escapeKey.wasPressedThisFrame) { EndEdit(false); return; } }
+                Ui.Put(boxText, (digits ? Link.Pretty(editing) : editing) + (Mathf.Repeat(Time.unscaledTime, 1) < .5f ? "|" : " ")); return;
             }
             int dir = y != 0 ? y : x != 0 ? x * 10 : 0; bool fire = dir != 0 && dir != heldDir; if (dir == heldDir && dir != 0) { held += dt; if (held > .42f) { held -= .11f; fire = true; } } else held = 0; heldDir = dir;
             if (fire) keyed = true; if (fire && items.Count > 0) { if (tiled) { int to = Beside(Index, y != 0 ? 0 : x, y); if (to >= 0) { Select(to); Sound?.Invoke(0); } } else if (y != 0) { Select((Index - y + items.Count) % items.Count); Sound?.Invoke(0); } else if (items[Index].row.Step != null) Step(x); }

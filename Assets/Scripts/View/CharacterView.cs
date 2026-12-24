@@ -47,6 +47,7 @@ namespace Padel
             var ln = new[] { "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase", "RightUpLeg", "RightLeg", "RightFoot", "RightToeBase" }; for (int i = 0; i < 8; i++) legs[i] = B(ln[i]);
             var inv = Quaternion.Inverse(transform.rotation) * transform.rotation; headFwd = Quaternion.Inverse(Head.rotation) * transform.rotation * inv;
             eyeFwdL = Quaternion.Inverse(eyeL.rotation) * transform.rotation; eyeFwdR = Quaternion.Inverse(eyeR.rotation) * transform.rotation; eyeRestL = eyeL.localRotation; eyeRestR = eyeR.localRotation;
+            foreach (var m in GetComponentsInChildren<MeshRenderer>()) if (m.name == "SidesFix") fine.Add(m);
             foreach (var s in GetComponentsInChildren<SkinnedMeshRenderer>())
             {
                 if (s.name.StartsWith("Sides") || s.name.StartsWith("Beard") || s.name.StartsWith("Brows") || s.name.StartsWith("Lash") || s.name.StartsWith("Baby")) { fine.Add(s); s.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
@@ -66,12 +67,12 @@ namespace Padel
         }
         void OnDestroy() { if (graph.IsValid()) graph.Destroy(); }
         /// <summary>The cameras of the game. Single hairs (beard, brows, lashes, clipped sides) are drawn only when one of them is close enough to show them; the skin under them has the same colour.</summary>
-        [Serializable] public class Swap { public SkinnedMeshRenderer r; public Mesh near, far; } public Swap[] swaps = new Swap[0];   // finer body and clothes for close views
+        [Serializable] public class Swap { public SkinnedMeshRenderer r; public Mesh near, far; [NonSerialized] public Material[] all, few; } public Swap[] swaps = new Swap[0];   // finer body and clothes for close views
         public static Camera[] Eyes; readonly List<Renderer> fine = new List<Renderer>(); bool fineOn = true;
         void LateUpdate()
         {
-            if (Eyes == null || fine.Count == 0) return; bool on = false; foreach (var e in Eyes) if (e && e.isActiveAndEnabled && (e.transform.position - Head.position).magnitude * Mathf.Tan(e.fieldOfView * .5f * Mathf.Deg2Rad) < (fineOn ? 3.3f : 3.0f)) on = true;
-            if (on != fineOn) { fineOn = on; foreach (var r in fine) r.enabled = on; foreach (var s in swaps) if (s.r) s.r.sharedMesh = on ? s.near : s.far; }
+            if (Eyes == null || fine.Count == 0) return; bool on = false; foreach (var e in Eyes) if (e && e.isActiveAndEnabled && (e.transform.position - Head.position).magnitude * Mathf.Tan(e.fieldOfView * .5f * Mathf.Deg2Rad) < (fineOn ? 3.3f : 3.0f) * (Profile.Slim ? .5f : 1)) on = true;
+            if (on != fineOn) { fineOn = on; foreach (var r in fine) r.enabled = on; foreach (var s in swaps) if (s.r) { s.r.sharedMesh = on ? s.near : s.far; if (s.far.subMeshCount < s.near.subMeshCount) { if (s.all == null) { s.all = s.r.sharedMaterials; s.few = new Material[s.far.subMeshCount]; Array.Copy(s.all, s.few, s.few.Length); } s.r.sharedMaterials = on ? s.all : s.few; } } }
         }
 
         void Evaluate(float[] w)

@@ -7,9 +7,17 @@ HEBREW
 3. לפתוח System Settings > Privacy & Security, לגלול למטה, ללחוץ Open Anyway ליד "Padel Pro" ולאשר בסיסמה של ה-Mac.
 4. מעכשיו הוא נפתח רגיל.
 
+משחק ברשת: Windows, ‏Mac, ‏Android ודפדפן משחקים יחד, ושני הצדדים צריכים גרסה 1.7.0. אחד לוחץ Play online > Create a game ומוסר את הקוד או את הקישור. השני לוחץ Play online > Join with a code, או פותח את הקישור בדפדפן.
+מכה רכה: להחזיק R1 בשלט או F במקלדת, להזיז את הסימון, לשחרר.
+אם ה-Mac שואל על Local Network אפשר לאשר. למשחק בין שני בתים זה לא חובה.
+
 ENGLISH
 
 1. Double-click the ZIP file, then drag "Padel Pro" to Applications.
 2. Double-click the game. The first time, the Mac blocks it because it does not come from the App Store. Click Done.
 3. Open System Settings > Privacy & Security, scroll down, click Open Anyway next to "Padel Pro" and confirm with your Mac password.
 4. From then on it opens normally.
+
+Playing online: Windows, Mac, Android and the browser play together, and both sides need version 1.7.0. One player chooses Play online > Create a game and sends the code or the link. The other one chooses Play online > Join with a code, or opens the link in a browser.
+Soft shot: hold R1 on the controller or F on the keyboard, move the mark, let go.
+If the Mac asks about the local network you can allow it. A match between two homes works without it.

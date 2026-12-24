@@ -30,6 +30,18 @@ namespace Padel
         /// <summary>Players change ends after the first, third, fifth... game of a set, and after every six points of a tie-break.</summary>
         public bool ChangeEnds { get; private set; }
 
+        internal void Sync(Wire w)
+        {
+            for (int t = 0; t < 2; t++) { w.Byte(ref Points[t]); w.Byte(ref Games[t]); w.Byte(ref Sets[t]); } int n = Finished.Count, played = GamesPlayed, winner = Winner + 1, ends = ChangeEnds ? 1 : 0; w.Small(ref n, 6); w.Byte(ref played); w.Small(ref winner, 3); w.Byte(ref ends);
+            GamesPlayed = played; Winner = winner - 1; ChangeEnds = ends != 0; if (w.Reading) while (Finished.Count > n) Finished.RemoveAt(Finished.Count - 1); for (int i = 0; i < n; i++) { var (a, b) = i < Finished.Count ? Finished[i] : (0, 0); w.Byte(ref a); w.Byte(ref b); if (i < Finished.Count) Finished[i] = (a, b); else Finished.Add((a, b)); }
+        }
+        /// <summary>Copies another score; swap: seen by the other pair.</summary>
+        internal void Take(Score o, bool swap)
+        {
+            for (int t = 0; t < 2; t++) { int k = swap ? 1 - t : t; Points[t] = o.Points[k]; Games[t] = o.Games[k]; Sets[t] = o.Sets[k]; } GamesPlayed = o.GamesPlayed; Winner = o.Winner < 0 || !swap ? o.Winner : 1 - o.Winner; ChangeEnds = o.ChangeEnds;
+            Finished.Clear(); foreach (var (a, b) in o.Finished) Finished.Add(swap ? (b, a) : (a, b));
+        }
+
         /// <summary>Returns true when the point also ended the game.</summary>
         public bool Win(int team)
         {

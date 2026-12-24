@@ -86,7 +86,7 @@ namespace Padel
             {
                 Pos.y = Radius;
                 float down = -Vel.y, along = Mathf.Sqrt(Vel.x * Vel.x + Vel.z * Vel.z), top = along > .1f ? Vector3.Dot(Spin, Vector3.Cross(Vector3.up, new Vector3(Vel.x, 0, Vel.z) / along)) : 0;
-                Vel.y = down * FloorBounce * (1 + Mathf.Clamp(top * .0011f, -.10f, .28f));                  // top spin jumps, slice stays low
+                Vel.y = down * FloorBounce * (1 + Mathf.Clamp(top * (top < -150 ? .0015f : .0011f), -.42f, .28f));                  // top spin jumps, slice stays low
                 if (Vel.y < .25f) Vel.y = 0f;
                 // sanded turf: friction grows with the impact, up to the point where the ball rolls
                 float grip = along > .1f ? 1 - Mathf.Min(Friction * (1 + FloorBounce) * down / along, FloorSlip) : 1; var kick = Vector3.Cross(Spin, Vector3.up) * (Radius * .22f);

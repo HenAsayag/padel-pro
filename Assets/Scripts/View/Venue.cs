@@ -10,7 +10,7 @@ namespace Padel
     /// Turn() swaps the ends: the surroundings rotate around the court while the near team stays near.</summary>
     public class Venue : MonoBehaviour
     {
-        [Serializable] public class Parts { public Material sky, city, sea, prop, fx, trophy; public Shader hue; public GameObject arena, court; public Light sun, rim; public Volume volume; public ReflectionProbe probe; public Material crowd; }
+        [Serializable] public class Parts { public Material sky, city, sea, prop, fx, trophy; public Shader hue, skyPicture; public GameObject arena, court; public Light sun, rim; public Volume volume; public ReflectionProbe probe; public Material crowd; }
         public Parts parts; public const int Arena = 0, Roof = 1, Beach = 2;
         public static readonly string[] Names = { "Center Court", "Tel Aviv Rooftop", "Beach Club" };
         public static readonly string[] About = { "An evening match in a full arena", "Sunset over the sea and the city", "Daylight, sand and palm trees" };
@@ -47,8 +47,16 @@ namespace Padel
         public void Turn(bool on)
         {
             turned = on; var q = Quaternion.Euler(0, on ? 180 : 0, 0); if (now >= 0) roots[now].transform.localRotation = q; var d = q * sunDir; parts.sun.transform.rotation = Quaternion.LookRotation(-d); sky.SetVector("_SunDir", q * skySun); if (now == Roof || now == Beach) foreach (var r in roots[now].GetComponentsInChildren<Renderer>()) if (r.sharedMaterial.HasProperty("_SunDir")) r.sharedMaterial.SetVector("_SunDir", q * skySun);
-            if (reflecting != null) StopCoroutine(reflecting); reflecting = StartCoroutine(Reflect());
+            PaintSky(); if (Profile.Slim) return; if (reflecting != null) StopCoroutine(reflecting); reflecting = StartCoroutine(Reflect());
         }
+        RenderTexture painted;
+        /// <summary>Phone and browser: clouds, sun and stars are worked out once per place and side, not again for every picture.</summary>
+        void PaintSky()
+        {
+            if (!sky.IsKeywordEnabled("_PAINTED")) return; if (!painted) { painted = new RenderTexture(2048, 512, 0, SystemInfo.IsFormatSupported(UnityEngine.Experimental.Rendering.GraphicsFormat.B10G11R11_UFloatPack32, UnityEngine.Experimental.Rendering.GraphicsFormatUsage.Render) ? RenderTextureFormat.RGB111110Float : RenderTextureFormat.ARGB32) { name = "Sky", wrapModeU = TextureWrapMode.Repeat, wrapModeV = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear }; sky.SetTexture("_SkyMap", painted); }
+            var m = new Material(parts.skyPicture); m.CopyPropertiesFromMaterial(sky); Graphics.Blit(null, painted, m, 0); Destroy(m);
+        }
+        void LateUpdate() { if (painted && !painted.IsCreated() && now >= 0) PaintSky(); }      // a phone may throw the picture away while the game is in the background
         Coroutine reflecting;
         /// <summary>Lighter work on the finished picture, for 4K at a steady 60.</summary>
         public void Lean(bool on)
@@ -90,13 +98,18 @@ namespace Padel
                 skySun = new Vector3(.55f, .85f, .45f).normalized; sunDir = new Vector3(.45f, .95f, -.42f).normalized; sun.color = C(1, .95f, .86f); sun.intensity = 2.5f; sun.shadowStrength = .80f; rim.color = C(.62f, .80f, 1); rim.intensity = .45f; rim.transform.rotation = Quaternion.Euler(30, 190, 0); power = 0;
                 Sky(C(.055f, .22f, .62f), C(.19f, .46f, .86f), C(.62f, .82f, .96f), C(.55f, .60f, .60f), C(1, .95f, .85f), .022f, .55f, .42f, C(1, 1, 1), C(.62f, .70f, .82f), 0); Amb(C(.46f, .60f, .84f), C(.51f, .55f, .61f), C(.36f, .31f, .25f)); Fog(C(.66f, .82f, .93f), 90, 1500); Post(-.12f, 17, 15, .32f, 1.25f, 2, .20f); fans.SetColor("_BaseColor", C(.98f, .96f, .92f));
             }
+            if (Profile.Slim)
+            {   // no lamps of their own there: sun and sky take over their part; the second light is worked out per corner
+                bloom.intensity.Override(0); vig.intensity.Override(vig.intensity.value * .8f); float add = power * .55f; sun.intensity *= 1 + add * .55f; RenderSettings.ambientSkyColor *= 1 + add; RenderSettings.ambientEquatorColor *= 1 + add * .8f; RenderSettings.ambientGroundColor *= 1 + add * .5f;
+                Shader.SetGlobalVector("_PadelRim", -rim.transform.forward); Shader.SetGlobalVector("_PadelRimCol", (Vector4)(rim.color.linear * rim.intensity)); rim.enabled = false;
+            }
             for (int i = 0; i < floods.Length; i++) { floods[i].intensity = floodPower[i] * power; floods[i].enabled = power > 0; }
         }
 
         /// <summary>Blurs the background behind a close subject. Zero distance switches it off.</summary>
         public void Focus(float distance, float strength = 1)
         {
-            if (distance <= 0) { if (dof.mode.value != DepthOfFieldMode.Off) dof.mode.Override(DepthOfFieldMode.Off); return; }
+            if (Profile.Slim) distance = 0; if (distance <= 0) { if (dof.mode.value != DepthOfFieldMode.Off) dof.mode.Override(DepthOfFieldMode.Off); return; }
             dof.mode.Override(DepthOfFieldMode.Gaussian); dof.gaussianStart.Override(distance + .8f); dof.gaussianEnd.Override(distance + 9 / strength); dof.gaussianMaxRadius.Override(1.2f);
         }
 

@@ -73,13 +73,12 @@ Shader "Padel/Character"
             #include "Precise.hlsl"
 
             struct A { float4 pos : POSITION; float3 n : NORMAL; float4 t : TANGENT; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct V { float4 cs : SV_POSITION; float2 uv : TEXCOORD0; float3 ws : TEXCOORD1; float3 n : TEXCOORD2; float4 t : TEXCOORD3; half fog : TEXCOORD4; UNITY_VERTEX_OUTPUT_STEREO };
+            struct V { float4 cs : SV_POSITION; float2 uv : TEXCOORD0; float3 ws : TEXCOORD1; float3 n : TEXCOORD2; float4 t : TEXCOORD3; half fog : TEXCOORD4; half3 amb : TEXCOORD5; UNITY_VERTEX_OUTPUT_STEREO };
             V Vert(A i)
             {
                 V o = (V)0; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-                o.ws = TransformObjectToWorld(i.pos.xyz); o.cs = TransformWorldToHClip(o.ws); o.uv = i.uv * _BaseMap_ST.xy + _BaseMap_ST.zw; o.n = TransformObjectToWorldNormal(i.n); o.t = float4(TransformObjectToWorldDir(i.t.xyz), i.t.w * GetOddNegativeScale()); o.fog = ComputeFogFactor(o.cs.z); return o;
+                o.ws = TransformObjectToWorld(i.pos.xyz); o.cs = TransformWorldToHClip(o.ws); o.uv = i.uv * _BaseMap_ST.xy + _BaseMap_ST.zw; o.n = TransformObjectToWorldNormal(i.n); o.t = float4(TransformObjectToWorldDir(i.t.xyz), i.t.w * GetOddNegativeScale()); o.fog = ComputeFogFactor(o.cs.z); o.amb = SampleSH(o.n); return o;
             }
-            
             #if defined(PADEL_PHONE) || defined(SHADER_API_METAL)
             float Hash(float2 p) { uint2 q = (uint2)(int2)p; uint h = (q.x * 1597334677u) ^ (q.y * 3812015801u); h = (h ^ (h >> 15)) * 2246822519u; h ^= h >> 13; return (h & 0xFFFFu) / 65535.0; }   // whole numbers: the same on every chip
             #else
@@ -123,6 +122,36 @@ Shader "Padel/Character"
             #endif
             }
 
+            #if defined(PADEL_PHONE)
+            half4 _PadelRim, _PadelRimCol;
+            // the lean look: one light with one shadow, the second light and the sky without shadows, three textures at most
+            half4 Frag(V i, bool front : SV_IsFrontFace) : SV_Target
+            {
+                half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv); half alpha = 1; half3 n = normalize(i.n), v = GetWorldSpaceNormalizeViewDir(i.ws); half ao = 1;
+            #if defined(_PADEL_ALPHA)
+                alpha = HairAlpha(i.uv, tex.a); alpha = saturate((alpha - _Cutoff) / max(fwidth(alpha), .08) + .5); clip(alpha - .04);
+            #endif
+                half3 col = tex.rgb * _BaseColor.rgb, t = normalize(i.t.xyz + 1e-4), bt = cross(n, t) * i.t.w;
+                if (!front && dot(n, v) < 0) n = -n;
+            #if defined(_KIND_SKIN) || defined(_KIND_CLOTH)
+                half3 nt = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), _BumpScale); half3 nn = normalize(nt.x * t + nt.y * bt + nt.z * n);
+            #else
+                half3 nn = n;
+            #endif
+                Light m = GetMainLight(TransformWorldToShadowCoord(i.ws)); half sh = m.shadowAttenuation; half3 h = SafeNormalize(m.direction + v); half nlr = dot(nn, m.direction), nl = saturate(nlr), nh = saturate(dot(nn, h)), fr = Pow4(1 - saturate(dot(nn, v))); half3 c;
+            #if defined(_KIND_SKIN)
+                half3 w = _Scatter * half3(.46, .17, .09), dif = saturate((lerp(nlr, dot(n, m.direction), .35) + w) / (1 + w)); dif *= dif * .35 + .65; half3 sd = half3(sh * .5 + sqrt(sh) * .5, sh, sh); c = col * dif * sd + (pow(nh, 18) * .055 + fr * .05) * nl * sh * _Specular * 2.4;
+            #elif defined(_KIND_HAIR)
+                half r = Hash(floor(float2(i.uv.x * 240, 3))); col *= .72 + .5 * r; half a = dot(normalize(bt + n * ((r - .5) * .16 + .2)), h), p = pow(saturate(sqrt(saturate(1 - a * a))), 26); ao = lerp(.45, 1, saturate(i.uv.y < 0 ? 1 : 1.15 - i.uv.y * .8));
+                c = (col * lerp(nl, saturate((nlr + .45) / 1.45), .65) + p * .5 * _Specular * _Tint2.rgb * saturate(nlr * 1.6 + .3)) * lerp(.10, 1, sh);
+            #elif defined(_KIND_EYE)
+                c = (col * saturate((nlr + .30) / 1.30) + min(pow(nh, 300) * 5, 4) * _Specular) * sh; ao = .8;
+            #else
+                c = (col * (saturate((nlr + .12) / 1.12) + fr * .45 * (nl * .7 + .3)) + pow(nh, 10) * .05 * nl * _Specular) * sh;
+            #endif
+                c = c * m.color + col * _PadelRimCol.rgb * saturate(dot(nn, _PadelRim.xyz)) + i.amb * (col * ao + fr * .10); c = min(max(c, 0), 8); return half4(MixFog(c, i.fog), alpha);
+            }
+            #else
             half4 Frag(V i, bool front : SV_IsFrontFace) : SV_Target
             {
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv); half alpha = 1;
@@ -215,6 +244,7 @@ Shader "Padel/Character"
             #endif
                 c = MixFog(c, i.fog); return half4(c, alpha);
             }
+            #endif
             ENDHLSL
         }
 

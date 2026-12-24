@@ -156,7 +156,8 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == "--check": sys.exit(0 if check(a[1]) else 1)
     f = os.path.join(a[0], "Contents", "Info.plist"); p = plistlib.load(open(f, "rb"))
-    if not p.get("NSHighResolutionCapable"): p["NSHighResolutionCapable"] = True; open(f, "wb").write(plistlib.dumps(p))   # sharp on Retina screens
+    p["NSHighResolutionCapable"] = True   # sharp on Retina screens
+    p["NSLocalNetworkUsageDescription"] = "To play with somebody in the same home. Not needed for a match between two homes."; open(f, "wb").write(plistlib.dumps(p))
     sign_bundle(a[0]); good = check(a[0])
     if not good: sys.exit("the signature is not right, nothing packed")
     if len(a) > 1: pack(a[0], a[1], a[2:])

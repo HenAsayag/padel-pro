@@ -37,7 +37,7 @@ namespace Padel
 
         public void Tick(float dt, Camera cam)
         {
-            if (more && more.isActiveAndEnabled) more.Tick(dt, cam); clapFor -= dt; if (clapFor < 0) excite = Mathf.MoveTowards(excite, 0, dt * .9f); var cp = cam.transform.position; var right = cam.transform.right; float t = Time.time;
+            if (more && more.isActiveAndEnabled) more.Tick(dt, cam); clapFor -= dt; if (clapFor < 0) excite = Mathf.MoveTowards(excite, 0, dt * .9f); var cp = cam.transform.position; var right = cam.transform.right; float t = Time.time; if (Profile.Slim && Time.frameCount % 5 != 0) return;      // people in the distance move well enough at twelve steps a second
             for (int i = 0; i < fans.Length; i++)
             {
                 ref var f = ref fans[i]; int frame = Mathf.Repeat(t * .23f + f.seed, 1) < .5f ? 0 : 1; float bob = 0;
