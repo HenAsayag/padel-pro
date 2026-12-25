@@ -35,7 +35,7 @@ namespace Padel
         {
             Stand(1, Profile.Player, Profile.Partner); Page("Play online", "Two homes, one match. Computer, phone and browser play together", MainPage, 0, Homes, new Row("Create a game", () => Connect(true, Link.NewCode()), "You get a code for the other player", true), new Row("Join with a code", EnterCode, "Type the code that the other player sees"), new Row("Back", MainPage));
         }
-        void Homes(RectTransform p) => Table(p, "How it works", new List<(string, string)> { ("One player", "Create a game, send the code or link"), ("The other player", "Join with the code, or open the link"), ("Windows, Mac, Android, browser", "Any two of them, same version") });
+        void Homes(RectTransform p) => Table(p, "How it works", new List<(string, string)> { ("One player", "Create a game, send the code or link"), ("The other player", "Join with the code, or open the link"), ("Both players", "Any device, the same version") });
         void EnterCode() => menu.Edit("Code from the other player", "", s => Connect(false, s), true);
 
         void Connect(bool host, string code)

@@ -4,16 +4,16 @@ HEBREW
 
 1. קליק ימני על קובץ ה-ZIP, ואז Extract All.
 2. בתיקייה שנפתחה, לחיצה כפולה על Padel.exe. אם Windows מציג מסך כחול: More info ואז Run anyway. זה קורה כי למשחק אין חתימה בתשלום.
-3. משחק ברשת: Windows, ‏Mac, ‏Android ודפדפן משחקים יחד, ושני הצדדים צריכים גרסה 1.9. אחד לוחץ Play online > Create a game ומוסר את הקוד או את הקישור. השני לוחץ Play online > Join with a code, או פותח את הקישור בדפדפן.
+3. משחק ברשת: Windows, ‏Mac, ‏Android ודפדפן משחקים יחד, ושני הצדדים צריכים גרסה 1.10. אחד לוחץ Play online > Create a game ומוסר את הקוד או את הקישור. השני לוחץ Play online > Join with a code, או פותח את הקישור בדפדפן.
 4. אם חומת האש של Windows שואלת, ללחוץ Allow.
-5. מכה רכה: להחזיק R1 בשלט או F במקלדת, להזיז את הסימון, לשחרר.
+5. מכה רכה: להחזיק R1 בשלט או F במקלדת, להזיז את המטרה, לשחרר.
 6. מכות מיוחדות: בתפריט Skills משיגים אותן בנקודות שצוברים במשחק ולומדים את הטכניקה. במקלדת U, ‏O ו-P, בשלט L1 יחד עם A, ‏X או B.
 
 ENGLISH
 
 1. Right-click the ZIP file, then Extract All.
 2. In the new folder, double-click Padel.exe. If Windows shows a blue screen: More info, then Run anyway. It appears because the game has no paid signature.
-3. Playing online: Windows, Mac, Android and the browser play together, and both sides need version 1.9. One player chooses Play online > Create a game and sends the code or the link. The other one chooses Play online > Join with a code, or opens the link in a browser.
+3. Playing online: Windows, Mac, Android and the browser play together, and both sides need version 1.10. One player chooses Play online > Create a game and sends the code or the link. The other one chooses Play online > Join with a code, or opens the link in a browser.
 4. If the Windows firewall asks, click Allow.
-5. Soft shot: hold R1 on the controller or F on the keyboard, move the mark, let go.
+5. Soft shot: hold R1 on the controller or F on the keyboard, move the target, let go.
 6. Special shots: get them on the Skills page with points earned by playing, and learn the technique. Keyboard: U, O, P. Controller: L1 with A, X or B.

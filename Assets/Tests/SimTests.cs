@@ -205,6 +205,15 @@ public class SimTests
         m.Feed(0, new PlayerInput { Press = true, Ask = ask }); m.Feed(0, new PlayerInput()); m.Feed(0, new PlayerInput()); m.Tick(1 / 60f); m.Tick(1 / 60f); Assert.IsTrue(p.Preparing); Assert.AreEqual(ask, p.Ask);
         m.Feed(0, new PlayerInput { Release = true }); m.Tick(1 / 60f); m.Feed(0, new PlayerInput { Press = true }); m.Feed(0, new PlayerInput()); m.Tick(1 / 60f); m.Tick(1 / 60f); Assert.AreEqual(Ask.Any, p.Ask);
     }
+    /// <summary>One button, dragged: the shot changes while it is held and the power goes on from where it was.</summary>
+    [TestCase(Ask.Lob)] [TestCase(Ask.Drop)] [TestCase(Ask.Smash)] public void ChangingTheShotKeepsThePower(Ask to)
+    {
+        var m = new MatchSim(0, 5, true, to == Ask.Smash ? Drill.Smash : Drill.Ground); var p = m.Players[0]; while (!(m.Phase == Phase.Rally && p.Plan.Valid && p.Plan.Time - m.Time < .8f)) m.Tick(1 / 60f); p.Pos = p.Plan.Stand;
+        m.Feed(0, new PlayerInput { Press = true, Ask = Ask.Any }); m.Tick(1 / 60f); for (int i = 0; i < 12; i++) { m.Feed(0, new PlayerInput()); m.Tick(1 / 60f); } float before = p.Charge; Assert.Greater(before, .3f);
+        m.Feed(0, new PlayerInput { Press = true, Ask = to }); m.Tick(1 / 60f); Assert.AreEqual(to, p.Ask); Assert.GreaterOrEqual(p.Charge, before); Assert.IsTrue(p.Preparing);
+        m.Feed(0, new PlayerInput { Release = true }); m.Tick(1 / 60f); m.Tick(1 / 60f); Assert.IsFalse(p.Preparing);
+        m.Feed(0, new PlayerInput { Press = true, Ask = Ask.Any }); m.Tick(1 / 60f); m.Tick(1 / 60f); Assert.Less(p.Charge, .2f, "a new press starts from nothing");
+    }
     [Test] public void WithoutAPressTheBallIsLost() { Assert.AreEqual(0, Lazy(1)); Assert.AreEqual(0, Lazy(0)); }
     // ---- the three special shots
     /// <summary>Side spin bends the ball on its way, turns it further to the same side on the floor and still lands on the target.</summary>

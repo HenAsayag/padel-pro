@@ -7,8 +7,8 @@ HEBREW
 3. לפתוח System Settings > Privacy & Security, לגלול למטה, ללחוץ Open Anyway ליד "Padel Pro" ולאשר בסיסמה של ה-Mac.
 4. מעכשיו הוא נפתח רגיל.
 
-משחק ברשת: Windows, ‏Mac, ‏Android ודפדפן משחקים יחד, ושני הצדדים צריכים גרסה 1.9. אחד לוחץ Play online > Create a game ומוסר את הקוד או את הקישור. השני לוחץ Play online > Join with a code, או פותח את הקישור בדפדפן.
-מכה רכה: להחזיק R1 בשלט או F במקלדת, להזיז את הסימון, לשחרר.
+משחק ברשת: Windows, ‏Mac, ‏Android ודפדפן משחקים יחד, ושני הצדדים צריכים גרסה 1.10. אחד לוחץ Play online > Create a game ומוסר את הקוד או את הקישור. השני לוחץ Play online > Join with a code, או פותח את הקישור בדפדפן.
+מכה רכה: להחזיק R1 בשלט או F במקלדת, להזיז את המטרה, לשחרר.
 מכות מיוחדות: בתפריט Skills משיגים אותן בנקודות שצוברים במשחק ולומדים את הטכניקה. במקלדת U, ‏O ו-P, בשלט L1 יחד עם A, ‏X או B.
 אם ה-Mac שואל על Local Network אפשר לאשר. למשחק בין שני בתים זה לא חובה.
 
@@ -19,7 +19,7 @@ ENGLISH
 3. Open System Settings > Privacy & Security, scroll down, click Open Anyway next to "Padel Pro" and confirm with your Mac password.
 4. From then on it opens normally.
 
-Playing online: Windows, Mac, Android and the browser play together, and both sides need version 1.9. One player chooses Play online > Create a game and sends the code or the link. The other one chooses Play online > Join with a code, or opens the link in a browser.
-Soft shot: hold R1 on the controller or F on the keyboard, move the mark, let go.
+Playing online: Windows, Mac, Android and the browser play together, and both sides need version 1.10. One player chooses Play online > Create a game and sends the code or the link. The other one chooses Play online > Join with a code, or opens the link in a browser.
+Soft shot: hold R1 on the controller or F on the keyboard, move the target, let go.
 Special shots: get them on the Skills page with points earned by playing, and learn the technique. Keyboard: U, O, P. Controller: L1 with A, X or B.
 If the Mac asks about the local network you can allow it. A match between two homes works without it.

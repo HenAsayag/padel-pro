@@ -3,14 +3,14 @@ using UnityEngine.InputSystem;
 
 namespace Padel
 {
-    /// <summary>The soft, planned shot. R1 (F, the right mouse button, or a finger on the free court) opens a mark on the far court; it moves like a cursor and the ball drops there.
-    /// The mark is green where nobody arrives in time, yellow where it is close and red where an opponent is waiting. The running hand steers it too, as it steers the circle of every other shot (AimStick).</summary>
+    /// <summary>The soft, planned shot. R1 (F, the right mouse button, the racket dragged down, or a finger on the far court) opens a target there; it moves like a cursor and the ball drops on it.
+    /// Its point is green where nobody arrives in time, yellow where it is close and white where an opponent is waiting. The running hand steers it too, as it steers the circle of every other shot (AimStick).</summary>
     public partial class Game
     {
-        bool soft, planted, loose = true; float softAge, look, late, inviteAge; int softTips, farTips, runTips; int ballFrom = -1, aimTips; Vector2 mark, circle; Vector3 aimAt;  bool farTold, runTold;
-        static readonly Vector2 SoftStart = new Vector2(0, -.55f); static readonly Color Free = new Color(.25f, 1f, .42f), Close = new Color(1f, .82f, .2f), Taken = new Color(1f, .30f, .24f);
+        bool soft, planted, loose = true; float softAge, look, late; int softTips, farTips, runTips; int ballFrom = -1, aimTips; Vector2 mark, circle; Vector3 aimAt;  bool farTold, runTold;
+        static readonly Vector2 SoftStart = new Vector2(0, -.55f); static readonly Color Free = new Color(.25f, 1f, .42f), Close = new Color(1f, .82f, .2f), Taken = Color.white;
 
-        void BuildSoft() => reticle = Reticle.Make(cam);
+        Gauge gauge; void BuildSoft() { reticle = Reticle.Make(cam); gauge = Gauge.Make(cam, reticle.transform.parent); }
 
         Vector3 MarkPoint(Vector2 v) => new Vector3(MatchSim.DropWide * v.x * me.Forward, .02f, me.Forward * Mathf.Lerp(MatchSim.DropNear, MatchSim.DropFar, .5f + .5f * v.y));
         /// <summary>The place on the far court under a point of the screen, or false when the point is somewhere else.</summary>
@@ -33,7 +33,7 @@ namespace Padel
         {
             bool serving = sim.Phase == Phase.PreServe && sim.Server == me && sim.Drill == Drill.None; var mouse = Mouse.current; float dt = Mathf.Min(Time.deltaTime, .05f);
             if (a.Press && a.Ask == Ask.Drop && (serving || sim.Phase == Phase.PointOver)) a.Ask = Ask.Any;
-            if (a.Press) { soft = a.Ask == Ask.Drop; if (soft) { softAge = look = 0; late = -1; mark = new Vector2(circle.x * .8f, SoftStart.y); if (touch.Soft && MarkAt(touch.SoftPx, out var q)) mark = q; if (softTips < 3) { softTips++; hud.Chip("Green mark: nobody gets there"); } } }
+            if (a.Press) { soft = a.Ask == Ask.Drop; if (soft) { softAge = look = 0; late = -1; mark = new Vector2(circle.x * .8f, SoftStart.y); if (touch.Soft && MarkAt(touch.SoftPx, out var q)) mark = q; if (softTips < 3) { softTips++; hud.Chip("Green point: nobody gets there"); } } }
             else if (soft && (softAge += dt) > .12f && !(Loading && me.Ask == Ask.Drop)) soft = false;
             if (sim.HitTeam != ballFrom) { ballFrom = sim.HitTeam; if (ballFrom != me.Team) { rightA = false; loose = true; } }      // a new ball: the running hand steers again
             bool loading = a.Press || Loading; var hand = Profile.Web ? left + slide : left; pushed = hand.magnitude > .25f || slide != Vector2.zero ? pushed + dt : 0; float soon = dt * Mathf.Lerp(.45f, 1, pushed / .12f);      // a short tap makes a small change, holding on is quick
@@ -53,17 +53,30 @@ namespace Padel
         }
 
         // ---- the circle of every other shot: on the far court only while a button is pressed, until the racket meets the ball. The running hand steers it all the time, so it opens in the right place
-        float aimSize, aimSpin, pushed; bool steered, aimOn; Reticle reticle; static readonly Color Ripe = new Color(.45f, 1f, .60f), Load = new Color(1f, .74f, .36f);
+        float aimSize, pushed; bool steered, aimOn; Reticle reticle;
         void ShowAim(float dt)
         {
             bool play = me != null && !demo && mode == Mode.Play, serve = play && sim.Phase == Phase.PreServe && sim.Server == me && sim.Drill == Drill.None, on = play && Profile.Circle && !soft && Loading && (serve || sim.Phase == Phase.Rally || sim.Phase == Phase.Serving && sim.Server == me);
             bool mine = play && sim.Phase == Phase.Rally && sim.HitTeam != me.Team && me.Plan.Valid; if (mine && Profile.Circle && !Loading && aimTips < 2 && !aimTold) { aimTips++; hud.Chip(Say("Hold {hit}: a circle shows where it lands")); } aimTold = mine; if (!on) { aimOn = false; return; }
-            float p = me.Charge, size = .30f + .62f * sim.Spread(me); var at = new Vector3(me.AimPoint.x, .018f, me.AimPoint.z); if (!aimOn) { aimOn = true; aimAt = at; aimSize = size * 1.35f; } float s = 1 - Mathf.Exp(-38 * dt); aimAt = Vector3.Lerp(aimAt, at, s); aimSize = Mathf.Lerp(aimSize, size, 1 - Mathf.Exp(-26 * dt));
-            aimSpin += (me.Preparing ? 2.6f : 1.2f) * dt; reticle.At = aimAt; reticle.Size = aimSize; reticle.Glow = 1; reticle.Spin = aimSpin; reticle.Whole = false; reticle.Wave = -1; reticle.Pin = .62f; reticle.Tone = p >= MatchSim.SweetLow && p <= MatchSim.SweetHigh ? Ripe : Load; reticle.Show();
+            float p = me.Charge, size = .72f + .50f * sim.Spread(me); var at = new Vector3(me.AimPoint.x, .018f, me.AimPoint.z); if (!aimOn) { aimOn = true; aimAt = at; aimSize = size * 1.35f; } float s = 1 - Mathf.Exp(-38 * dt); aimAt = Vector3.Lerp(aimAt, at, s); aimSize = Mathf.Lerp(aimSize, size, 1 - Mathf.Exp(-26 * dt));
+            bool green = me.Preparing && p >= MatchSim.SweetLow && p <= MatchSim.SweetHigh; reticle.At = aimAt; reticle.Size = aimSize; reticle.Core = green ? Free : Reticle.Red; reticle.Wave = -1; Flight(serve || sim.Phase != Phase.Rally, sim.Preview(me)); reticle.Show();
+        }
+        /// <summary>The numbers of the flight that is drawn in front of the target: the same ones the stroke will use.</summary>
+        void Flight(bool serve, Shot shot)
+        {
+            var from = serve ? me.ViewPos + new Vector3(0, .95f, .3f * me.Forward) : me.Plan.Valid ? me.Plan.Ball : new Vector3(me.ViewPos.x, 1, me.ViewPos.z); if (!serve && shot == Shot.OwnGlass) from = new Vector3(from.x, 1.8f, -9.9f * me.Forward);
+            reticle.From = from; reticle.Speed = serve ? 13 : shot == Shot.OwnGlass ? 9 : MatchSim.Speed(shot, from); reticle.Above = serve ? .18f : shot == Shot.OwnGlass ? 1.6f : MatchSim.Above(shot); reticle.Bend = shot == Shot.Spin && Mathf.Abs(me.Aim.x) > .12f ? -.55f * Mathf.Sign(me.Aim.x) : 0;
+        }
+        /// <summary>The power bar beside the player, on the side where the ball is not. It stays on that side until it is gone.</summary>
+        void ShowPower(float dt)
+        {
+            bool play = me != null && !demo && mode == Mode.Play && sim.Phase != Phase.MatchOver; if (!play) { gauge.Step(false, null, "", dt); return; }
+            var head = me.ViewPos + Vector3.up * 1.62f; if (gauge.Show <= 0 && gauge.BreathShow <= 0) gauge.Side = me.Plan.Valid && cam.WorldToScreenPoint(me.Plan.Ball).x > cam.WorldToScreenPoint(head).x + Screen.height * .012f ? -1 : 1; gauge.Head = head;
+            gauge.Step(true, me, me.Ask switch { Ask.Lob => "Lob", Ask.Smash => "Smash", Ask.Bandeja => "Bandeja", Ask.Bajada => "Bajada", Ask.Drop => "Soft", Ask.Spin => "Spin", Ask.Wall => "Wall", Ask.Legs => "Legs", _ => "" }, dt);
         }
         bool aimTold;
 
-        /// <summary>Draws the mark, tells the player about the right moment and, on a phone, invites the finger to the free place.</summary>
+        /// <summary>Draws the mark and tells the player about the right moment.</summary>
         void ShowSoft(float dt)
         {
             bool on = soft && mode == Mode.Play && !demo && me != null && (sim.Phase == Phase.Rally || Loading); if (!on && !aimOn) reticle.On = false;
@@ -71,12 +84,12 @@ namespace Padel
             if (on)
             {
                 var p = MarkPoint(mark); if ((look -= dt) <= 0) { look = .1f; float now = sim.Safe(me, me.Plan.Valid ? me.Plan.Ball : me.Pos + new Vector3(0, .9f, .4f * me.Forward), p); if (now > -.02f && late <= -.02f) { Buzz(14); Rumble(.05f, .35f, .05f); } late = now; }
-                reticle.At = p; reticle.Size = .62f * (1 + .25f * Mathf.Exp(-softAge * 9)); reticle.Glow = reticle.Pin = 1; reticle.Whole = true; reticle.Wave = late > -.02f ? Mathf.Repeat(Time.time * 1.6f, 1) : -1; reticle.Tone = late > -.02f ? Free : late > -.28f ? Close : Taken; reticle.Show();
+                reticle.At = p; reticle.Size = .85f * (1 + .25f * Mathf.Exp(-softAge * 9)); reticle.Wave = late > -.02f ? Mathf.Repeat(Time.time * 1.6f, 1) : -1; reticle.Core = late > -.02f ? Free : late > -.28f ? Close : Taken; Flight(false, Shot.Drop); reticle.Show();
             }
             // both opponents far back: the moment for a soft ball
             float near = 99; if (mine) foreach (var o in sim.Players) if (o.Team != me.Team) near = Mathf.Min(near, Mathf.Abs(o.Pos.z)); bool far = mine && !soft && !me.Armed && near > 5.4f && near < 90;
-            if (far && !farTold && farTips < 4 && sim.Drill == Drill.None) { farTips++; hud.Chip(touch.On ? "They are far back: touch their court" : padUsed ? "They are far back: soft shot (R1)" : "They are far back: soft shot (F)"); } farTold = far;
-            inviteAge = far && touch.On && sim.Drill != Drill.None ? inviteAge + dt : 0; if (inviteAge > .12f) { float side = 0; foreach (var o in sim.Players) if (o.Team != me.Team) side += o.Pos.x; touch.Invite(cam.WorldToScreenPoint(MarkPoint(new Vector2(side * me.Forward > 0 ? -.5f : .5f, -.6f)))); } else touch.Invite(null);
+            if (far && !farTold && farTips < 4 && sim.Drill == Drill.None) { farTips++; hud.Chip(touch.On ? "They are far back: soft shot, drag down" : padUsed ? "They are far back: soft shot (R1)" : "They are far back: soft shot (F)"); } farTold = far;
+            touch.SoftNow = far;
             // the feet decide: the ring on the own side grows while the player is away from it
             if (mine) { float d = Flat(me.Pos - me.Plan.Stand); bool there = d < .6f; spotMat.color = there ? new Color(.3f, 1f, .45f, .95f) : new Color(1, 1, 1, .85f); spot.localScale = Vector3.one * (there ? 1 : 1.15f + .18f * Mathf.Sin(Time.time * 11)); bool run = d > 1.3f && sim.Drill == Drill.None; if (run && !runTold && runTips < 3) { runTips++; hud.Chip("Run to the ring"); } runTold = run; }
         }

@@ -22,9 +22,9 @@ namespace Padel
         /// <summary>What the player reads while the ball comes, while the button is held and after the hit.</summary>
         static readonly string[][] Moments =
         {
-            new[] { "1. Let the ball bounce and wait in the ring", "2. Hold, and aim at the side it should bend to", "3. It bends in the air and jumps away" },
-            new[] { "1. Stay deep, near your back glass", "2. Hold: you turn round to the glass", "3. Off the glass and high over the net" },
-            new[] { "1. Let the ball pass and follow it back", "2. Hold: stand over the low ball", "3. Between the legs, and they start late" }
+            new[] { "1. Let the ball bounce and wait in the ring", "2. {spin}, aim where it should bend", "3. It bends in the air and jumps away" },
+            new[] { "1. Stay deep, near your back glass", "2. {wall}: you turn round to the glass", "3. Off the glass and high over the net" },
+            new[] { "1. Let the ball pass and follow it back", "2. {legs} and stand over the low ball", "3. Between the legs, and they start late" }
         };
         int teach = -1, showing, gained, earned, moment = -1; float shownAt = -1, tipLook; Ask tried; readonly int[] skillTips = new int[3]; int tipBall = -1;
 
@@ -46,12 +46,6 @@ namespace Padel
             if (sim.Phase != Phase.Rally || sim.Drill != Drill.None || demo || me.Armed || me.Swing != Swing.None || sim.HitTeam == me.Team || !me.Plan.Valid || tipBall == sim.RallyHits || (tipLook -= Time.deltaTime) > 0) return; tipLook = .15f;
             for (int k = 2; k >= 0; k--) { if (Profile.Skill(k) != Learned || skillTips[k] >= 3) continue; var own = sim.Intercept(me, Ask.Spin + k); if (!own.Reachable || own.Time - sim.Time < .55f || own.Time - sim.Time > 1.1f) continue; skillTips[k]++; tipBall = sim.RallyHits; hud.Chip(SkillNames[k] + " now: " + Say(SkillKeys[k])); return; }
         }
-        /// <summary>The keys of the learned shots for the line at the bottom of the screen.</summary>
-        string SkillLine()
-        {
-            string s = ""; for (int k = 0; k < 3; k++) if (Usable(k)) s += (s == "" ? "   |   " : ", ") + (padUsed ? new[] { "L1 with A spin", "X wall", "B legs" } : Profile.Web ? new[] { "Z spin", "X wall", "V legs" } : new[] { "U spin", "O wall", "P legs" })[k]; return s;
-        }
-
         // ---- points
         static bool Affordable { get { for (int k = 0; k < 3; k++) if (Profile.Skill(k) == 0 && Profile.Points >= Profile.SkillPrice[k]) return true; return false; } }
         void Earn(int n) { bool could = Affordable; Profile.Points += n; earned += n; if (!could && Affordable) hud.Chip("You can get a new shot: Skills in the menu"); }
@@ -61,8 +55,8 @@ namespace Padel
         void SkillsPage(Action back, int at)
         {
             string State(int k) { int s = Profile.Skill(k), price = Profile.SkillPrice[k]; return s == Learned ? "Learned. " + Say(SkillKeys[k]) : s == Got ? "Yours. Now learn the technique" : Profile.Points >= price ? $"You can get it now for {price} points" : $"{price} points, {price - Profile.Points} more to go"; }
-            var rows = new List<Row>(); for (int i = 0; i < 3; i++) { int k = i; rows.Add(new Row(SkillNames[k], () => SkillPage(k, back), State(k), Profile.Skill(k) == Got || Profile.Skill(k) == 0 && Profile.Points >= Profile.SkillPrice[k])); }
-            rows.Add(new Row("Earn points", () => PracticePage(() => SkillsPage(back, 3)), "Good practice balls count too"));
+            var rows = new List<Row>(); for (int i = 0; i < 3; i++) { int k = i; rows.Add(new Row(SkillNames[k], () => SkillPage(k, back), State(k), Profile.Skill(k) == Got || Profile.Skill(k) == 0 && Profile.Points >= Profile.SkillPrice[k]).With(Ui.SpinSign + k)); }
+            rows.Add(new Row("Earn points", () => PracticePage(() => SkillsPage(back, 3)), "Good practice balls count too").With(Ui.TargetSign));
             Page("Skills", $"You have {Profile.Points} {(Profile.Points == 1 ? "point" : "points")}", back, at, p => Table(p, "How to earn points", new List<(string, string)> { ("A point won in a match", "+1"), ("A match won", "+5"), ("A tournament match won", "+10"), ("A good practice ball", "+1"), ("The tutorial", "+10") }), rows.ToArray());
         }
         void SkillPage(int k, Action back)
@@ -76,9 +70,9 @@ namespace Padel
         }
 
         // ---- the lesson: the computer plays the shot twice in slow motion, then it is the player's turn
-        void Teach(int k) { lesson = -1; teach = k; showing = ToWatch; shownAt = -1; moment = -1; done = 0; StartDrill(Drill.Spin + k); hud.Say("Watch the technique", SkillWhat[k], 3); }
+        void Teach(int k) { lesson = -1; teach = k; showing = ToWatch; shownAt = -1; moment = -1; done = 0; StartDrill(Drill.Spin + k); hud.Say("Watch the technique", "", 2); }
         void StopTeaching() { teach = -1; showing = 0; shownAt = -1; }
-        void YourTurn() { showing = 0; shownAt = -1; moment = -1; Card(); hud.Say("Your turn", Say(SkillKeys[teach] + ", let go in the green"), 3); }
+        void YourTurn() { showing = 0; shownAt = -1; moment = -1; Card(); hud.Say("Your turn", "", 2); }
         /// <summary>Gives the match the same input that a person with good technique would give.</summary>
         void Show()
         {

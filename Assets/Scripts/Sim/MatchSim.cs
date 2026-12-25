@@ -221,7 +221,7 @@ namespace Padel
             if (q.Steer) p.Aim = new Vector2(Mathf.Clamp(q.Aim.x, -1, 1), Mathf.Clamp(q.Aim.y, -1, 1));
             if (press && Phase == Phase.PointOver && Drill == Drill.None && Score.Winner < 0 && phaseTime > .3f) SetupPoint(false);       // no need to wait: the button starts the next point
             p.Sprinting = q.Sprint && p.Breath > (p.Sprinting ? 0 : .15f) && Flat(p.Velocity) > 1f; p.Breath = Mathf.Clamp01(p.Breath + (p.Sprinting ? -dt / 2.4f : dt / 3.2f));
-            if (press) { p.Preparing = true; p.Charge = p.Over = 0; p.Ask = q.Ask; p.Pending = 0; p.wrong = false; }
+            if (press) { if (!p.Preparing) p.Charge = p.Over = 0; p.Preparing = true; p.Ask = q.Ask; p.Pending = 0; p.wrong = false; }      // another shot while the button is held keeps the power
             if (p.Preparing) { p.Charge = Mathf.Min(1, p.Charge + dt / LoadTime); if (p.Charge >= 1) p.Over += dt; }
             if (release && p.Preparing)
             {   // releasing locks the power only; direction stays open until contact
@@ -277,7 +277,7 @@ namespace Padel
         /// <summary>Played with the back to the net: towards the own glass, or between the legs.</summary>
         static bool Backwards(Ask a) => a == Ask.Wall || a == Ask.Legs;
 
-        Shot Preview(Athlete p)
+        public Shot Preview(Athlete p)
         {
             var s = p.Plan.Swing; if (p.Swing != Swing.None && !p.SwingHit && Tricky(p.shot) && p.Human) return p.shot; if (Trick(p.Ask, out var trick) && (p.Armed || p.Swing != Swing.None)) return trick; if (p.Ask == Ask.Drop) return Shot.Drop; if (p.Plan.Valid ? Lobs(p, s) : p.Ask == Ask.Lob) return Shot.Lob;
             return p.Ask == Ask.Smash || s == Swing.Smash ? Shot.Smash : p.Ask == Ask.Bajada || s == Swing.Bandeja && p.Plan.Glass ? Shot.Bajada : p.Ask == Ask.Bandeja || s == Swing.Bandeja ? Shot.Bandeja : Volley(s) ? Shot.Volley : Shot.Drive;
@@ -415,6 +415,10 @@ namespace Padel
             return e + Mathf.Min(over, .8f) * .5f;
         }
 
+        /// <summary>Ground speed of a stroke at normal power, and how far it passes over the net. The drawn path of the ball uses the same numbers.</summary>
+        public static float Speed(Shot shot, Vector3 from) => shot switch { Shot.Smash => 36f, Shot.Bandeja => 18f, Shot.Bajada => 22f, Shot.Volley => 20f, Shot.Lob => Mathf.Abs(from.z) < 4f ? 7f : 9.4f, Shot.Chiquita => 10f, Shot.Drop => DropSpeed, Shot.Spin => 15.5f, Shot.Tween => 14f, _ => Mathf.Lerp(21f, 15f, Mathf.Clamp01((.9f - from.y) / .6f)) };
+        public static float Above(Shot shot) => shot == Shot.Lob ? 2.5f : shot == Shot.Smash ? .12f : shot == Shot.Chiquita ? .14f : shot == Shot.Drop ? DropClear : .22f;
+
         void Strike(Athlete p)
         {
             var from = Ball.Pos; var swing = p.Swing; bool over = Overhead(swing), vol = Volley(swing), save = p.Plan.Out;
@@ -436,8 +440,8 @@ namespace Padel
                 power = Mathf.Lerp(.45f, .85f, s); kick = shot == Shot.Smash && from.y > 2.05f && depth < 5.2f && Rand(0, 1) < .3f + .5f * s;
             }
             float w = power < 0 ? .55f : power, pace = Mathf.Lerp(.86f, 1.12f, w);
-            float speed = pace * (shot switch { Shot.Smash => 36f, Shot.Bandeja => 18f, Shot.Bajada => 22f, Shot.Volley => 20f, Shot.Lob => depth < 4f ? 7f : 9.4f, Shot.Chiquita => 10f, Shot.Drop => DropSpeed / pace, Shot.Spin => 15.5f, Shot.Tween => 14f, _ => Mathf.Lerp(21f, 15f, Mathf.Clamp01((.9f - from.y) / .6f)) });
-            float clear = shot == Shot.Lob ? 2.5f : shot == Shot.Smash ? .12f : shot == Shot.Chiquita ? .14f : shot == Shot.Drop ? DropClear : .22f; clear += Gauss() * (.07f + .13f * stretch) * (p.Human ? .7f : 1.25f - s * .8f);
+            float speed = shot == Shot.Drop ? DropSpeed : pace * Speed(shot, from);
+            float clear = Above(shot); clear += Gauss() * (.07f + .13f * stretch) * (p.Human ? .7f : 1.25f - s * .8f);
             float spin = shot switch { Shot.Smash => 70f, Shot.Bandeja => -95f, Shot.Bajada => -60f, Shot.Volley => -60f, Shot.Lob => 25f, Shot.Chiquita => 80f, Shot.Drop => DropSpin, Shot.Spin => 110f, Shot.Tween => 30f, _ => 75f }, side = 0;
             // the ball bends towards the side the person aims at; without a side the natural one of the stroke
             if (shot == Shot.Spin) side = SideSpin * Mathf.Lerp(.7f, 1f, w) * (Mathf.Abs(p.Aim.x) > .12f ? Mathf.Sign(p.Aim.x) : swing == Swing.Backhand || swing == Swing.VolleyB ? 1 : -1);
