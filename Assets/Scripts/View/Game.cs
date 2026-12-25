@@ -36,6 +36,7 @@ namespace Padel
             int bits = Array.IndexOf(args, "-padelParts"); if (bits >= 0 && bits + 1 < args.Length) { Profile.Frozen = true; StartCoroutine(Parts(args[bits + 1])); }
             int line = Array.IndexOf(args, "-padelNet"); if (line >= 0 && line + 1 < args.Length) { var q = args[line + 1].Split(','); float N(int i) => float.Parse(q[i], System.Globalization.CultureInfo.InvariantCulture); Link.Slow = N(0); Link.Jitter = N(1); Link.Loss = loss = N(2); } int given = Array.IndexOf(args, "-padelCode"); if (given >= 0 && given + 1 < args.Length) Link.Fixed = args[given + 1]; int two = Array.IndexOf(args, "-padelDuel"); if (two >= 0 && two + 2 < args.Length) { Profile.Frozen = true; StartCoroutine(DuelTest(args[two + 1], args[two + 2] == "host")); }
             int reel = Array.IndexOf(args, "-padelFilm"); if (reel >= 0 && reel + 2 < args.Length) { Profile.Frozen = true; StartCoroutine(Film(args[reel + 1], args[reel + 2])); }
+            int cross = Array.IndexOf(args, "-padelHands"); if (cross >= 0 && cross + 1 < args.Length) { Profile.Frozen = true; StartCoroutine(HandsOnly(args[cross + 1])); }
             int near = Array.IndexOf(args, "-padelFaces"); if (near >= 0 && near + 1 < args.Length) { Profile.Frozen = true; StartCoroutine(Faces(args[near + 1])); }
         }
         void Hints() => hud.Hint(touch.On || Application.isMobilePlatform || !Profile.Hints || demo ? "" : Mine(padUsed ? PadControls : Controls));

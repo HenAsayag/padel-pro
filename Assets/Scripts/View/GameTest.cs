@@ -170,6 +170,7 @@ namespace Padel
             { int seen = 0, off = 0, on = 0, shot0 = 0, wrong = 0; down = false; sim.OnHit += (p, s) => { if (p.Away) wrong++; else if (p.Team == 1) off++; else on++; }; float s0 = Time.time, snap = 2; Profile.Circle = true; int ring = 0, none = 0; while (Time.time - s0 < 26 && mode == Mode.Play) { Keys(Hands(Key.Space, seen % 2 == 0 ? .7f : -.7f, 9)); seen = sim.RallyHits; if (Time.time - s0 > 14) Profile.Circle = false; if (sim.Phase == Phase.Rally) { if (Profile.Circle) { if (reticle.On) ring++; } else if (Time.time - s0 > 14.5f && reticle.On && !soft) none++; } if (Time.time - s0 > snap && shot0 < 6) { snap += 4; yield return Snap(dir, "l2_solo" + shot0++); } yield return null; } Keys(); down = false; Check(on > 3 && off > 2 && wrong == 0, $"both play alone: {on} and {off} hits"); Check(ring > 20 && none == 0, $"the circle can be switched off ({ring}, {none})"); Profile.Circle = true; }
             yield return WinAll(); Check(mode == Mode.Results && stand.Count == 1, "the winner stands alone"); yield return Snap(dir, "l3_solo_results"); Profile.Solo = false; ToMenu(); yield return Calm();
 
+            yield return Across(null); Check(across == "", "no hand goes through the body" + across);
             // every small reaction, seen from the front
             cheering = false; foreach (Gesture g in new[] { Gesture.Clap, Gesture.Pump, Gesture.Nod, Gesture.Tap, Gesture.Strings, Gesture.Wipe, Gesture.Hips, Gesture.Sorry }) { if (g == Gesture.Tap) continue; Stand(1, 0, 1); menu.Canvas.enabled = false; yield return null; for (int i = 0; i < 2; i++) stand[i].Play(g, stand[1 - i]); yield return new WaitForSeconds(.6f); yield return Snap(dir, "r_" + g); yield return new WaitForSeconds(.9f); }
 
@@ -178,6 +179,19 @@ namespace Padel
             File.WriteAllText(file, $"{(bad == 0 ? "ALL CHECKS OK" : bad + " CHECKS FAILED")}{notes}\nmisses{misses} green releases {green} longest reach {real.LongestReach:F3} saves {real.Saves}\navg ms {sum / Mathf.Max(1, frames) * 1000:F2} worst ms {worst * 1000:F1} hits {hits} by human {mine} walked {walkedTo:F0} m points {pts} venues avg/worst ms{venues} slow frames{slow} gpu {SystemInfo.graphicsDeviceName} {Screen.width}x{Screen.height}");
             Application.Quit();
         }
+        /// <summary>Follows the left hand through the small reactions of the menus. Command line: -padelHands folder, which also takes pictures.</summary>
+        string across = "";
+        System.Collections.IEnumerator Across(string dir)
+        {
+            across = ""; Time.captureDeltaTime = 1 / 30f; foreach (int who in new[] { 4, 0, 1, 2, 3 }) foreach (Gesture g in new[] { Gesture.Strings, Gesture.Wipe, Gesture.Pump, Gesture.Clap })
+            {
+                Stand(0, who); menu.Canvas.enabled = false; for (int i = 0; i < 12; i++) yield return null; int inside = 0; stand[0].Play(g);
+                for (int i = 0; i < 75; i++) { yield return new WaitForEndOfFrame(); if (stand[0].HandInside()) inside++; if (dir != null && who == 4) { var q = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(dir, $"{who}_{g}_{i:00}{(stand[0].HandInside() ? "_inside" : "")}.jpg"), q.EncodeToJPG(85)); Destroy(q); } yield return null; }
+                if (inside > 0) across += $" player {who + 1} {g}: {inside} pictures;";
+            }
+            Time.captureDeltaTime = 0; if (dir != null) { File.WriteAllText(Path.Combine(dir, "report.txt"), across == "" ? "ALL CHECKS OK" : across); Application.Quit(); }
+        }
+        System.Collections.IEnumerator HandsOnly(string dir) { Directory.CreateDirectory(dir); while (!ready) yield return null; yield return new WaitForSeconds(.5f); titleOn = false; titleCanvas.enabled = false; MainPage(); yield return new WaitForSeconds(1); yield return Across(dir); }
         bool hudClear => hud.Clear; static string Points(MatchSim m) => $"{m.Score.Games[0]}-{m.Score.Games[1]} {m.Score.Points[0]}:{m.Score.Points[1]}";
         System.Collections.IEnumerator Snap(string dir, string n) { yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(dir, n + ".jpg"), t.EncodeToJPG(90)); Destroy(t); }
     }

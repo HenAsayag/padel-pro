@@ -192,18 +192,30 @@ namespace Padel
                     Point(transform.TransformDirection(to) * .8f + transform.up * .7f, w); var goal = hand.position + (mid - Racket.TransformPoint(Sweet)); Hand(upper, fore, hand, goal, w, right); Point(transform.TransformDirection(to) * .8f + transform.up * .7f, w); break;
                 }
                 case Gesture.Strings: Hand(upper, fore, hand, At(.17f, 1.16f, .28f), w, right); Point(-right * .8f + transform.up * .35f + transform.forward * .35f, w); Hand(armL, foreL, LeftHand, Racket.TransformPoint(Sweet) + transform.forward * (.03f * Mathf.Sin(t * 5)) - right * .05f, w, -right); break;
-                case Gesture.Wipe: Hand(armL, foreL, LeftHand, At(Mathf.Lerp(.07f, -.13f, Ease(.35f, .95f, t)), 1.84f, .20f), w, -right + transform.forward * .4f); break;
+                case Gesture.Wipe: Hand(armL, foreL, LeftHand, At(Mathf.Lerp(.07f, -.13f, Ease(.35f, .95f, t)), 1.84f, .20f) + (1 - w) * size * (transform.forward * .35f - right * .7f), w, -right + transform.forward * .4f); break;
                 case Gesture.Hips: Hand(armL, foreL, LeftHand, At(-.23f, 1.13f, .06f), w, -right * 1.5f - transform.forward * .5f); break;
                 case Gesture.Sorry: Hand(armL, foreL, LeftHand, At(-.27f, 1.27f + .04f * Mathf.Sin(t * 4), .34f), w, -right); break;
             }
         }
         /// <summary>Turns the wrist so that the racket points along a direction.</summary>
         void Point(Vector3 dir, float w) { var now = Racket.TransformPoint(Sweet) - hand.position; hand.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(now, dir), w) * hand.rotation; }
-        /// <summary>Two-bone reach of one hand to a world point; the elbow bends towards the hint.</summary>
-        static void Hand(Transform up, Transform fo, Transform ha, Vector3 goal, float w, Vector3 elbow)
+        /// <summary>A hand on its way across the body goes around the belly and not through it.</summary>
+        Vector3 Around(Vector3 goal, float w)
         {
-            goal = Vector3.Lerp(ha.position, goal, w); Vector3 s = up.position, e = fo.position, h = ha.position; float a = Vector3.Distance(s, e), b = Vector3.Distance(e, h), d = Mathf.Clamp(Vector3.Distance(s, goal), Mathf.Abs(a - b) + .02f, (a + b) * .985f); var dir = (goal - s).normalized;
-            var pole = Vector3.ProjectOnPlane(Vector3.Lerp((e - (s + h) * .5f).normalized, elbow.normalized * .6f + Vector3.down * .8f, w), dir).normalized; float c = Mathf.Clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1); var knee = s + dir * (a * c) + pole * (a * Mathf.Sqrt(1 - c * c));
+            float size = HeadRest / 1.75f; var l = transform.InverseTransformPoint(goal) / size; float high = Ease(.70f, .86f, l.y) * (1 - Ease(1.46f, 1.62f, l.y)), front = .27f * (1 - l.x * l.x / .1f) * high; if (front <= 0 || l.z >= front) return goal;
+            l.z = Mathf.Lerp(l.z, front, Mathf.Clamp01(w * 5)); return transform.TransformPoint(l * size);
+        }
+        /// <summary>True while the left hand is inside the body; for the automatic check.</summary>
+        public bool HandInside()
+        {
+            float size = HeadRest / 1.75f; bool In(Vector3 p) { var l = transform.InverseTransformPoint(p) / size; l.z -= .035f; return l.y > .92f && l.y < 1.47f && Mathf.Pow(l.x / Mathf.Lerp(.16f, .20f, (l.y - 1.2f) * 6), 4) + Mathf.Pow(l.z / .125f, 4) < 1; }
+            Vector3 h = LeftHand.position, d = h - foreL.position; return In(h) || In(h + d.normalized * .08f) || In(h + d.normalized * .14f) || In(h - d * .33f) || In(h - d * .6f);
+        }
+        /// <summary>Two-bone reach of one hand to a world point; the elbow bends towards the hint.</summary>
+        void Hand(Transform up, Transform fo, Transform ha, Vector3 goal, float w, Vector3 elbow)
+        {
+            goal = Vector3.Lerp(ha.position, goal, w); float off = 0; if (shown != Gesture.Hips) { var free = Around(goal, w); off = Vector3.Distance(goal, free); goal = free; } Vector3 s = up.position, e = fo.position, h = ha.position; float a = Vector3.Distance(s, e), b = Vector3.Distance(e, h), d = Mathf.Clamp(Vector3.Distance(s, goal), Mathf.Abs(a - b) + .02f, (a + b) * .985f); var dir = (goal - s).normalized;
+            var pole = Vector3.ProjectOnPlane(Vector3.Lerp((e - (s + h) * .5f).normalized, elbow.normalized * .6f + Vector3.down * .8f, w) + transform.forward * Mathf.Min(.5f, off * 5), dir).normalized; float c = Mathf.Clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1); var knee = s + dir * (a * c) + pole * (a * Mathf.Sqrt(1 - c * c));
             up.rotation = Quaternion.FromToRotation(e - s, knee - s) * up.rotation; fo.rotation = Quaternion.FromToRotation(ha.position - fo.position, s + dir * d - fo.position) * fo.rotation;
         }
 
