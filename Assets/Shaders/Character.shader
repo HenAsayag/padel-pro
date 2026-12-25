@@ -17,6 +17,9 @@ Shader "Padel/Character"
         _Cutoff ("Cutoff", Range(0,1)) = .4
         _Tint2 ("Hair highlight colour", Color) = (.35,.24,.17,1)
         _Strand ("Mesh tangents follow the hair", Float) = 0
+        _PaintMap ("Hair shadow: scalp, jaw, chin, moustache", 2D) = "black" {}
+        _PaintColor ("Hair shadow colour", Color) = (.05,.04,.03,1)
+        _PaintAmount ("Hair shadow amounts", Vector) = (0,0,0,0)
         [Toggle(_PADEL_ALPHA)] _AlphaOn ("Cut out", Float) = 0
         [KeywordEnum(Skin, Hair, Eye, Cloth)] _Kind ("Kind", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 0
@@ -31,9 +34,11 @@ Shader "Padel/Character"
         #define PADEL_PHONE 1
         #endif
         CBUFFER_START(UnityPerMaterial)
-        float4 _BaseMap_ST; float4 _BaseMap_TexelSize; half4 _BaseColor, _Tint2; half _BumpScale, _Roughness, _Specular, _Scatter, _Detail, _HairShift, _Cutoff; float _DetailScale, _Strand;
+        float4 _BaseMap_ST; float4 _BaseMap_TexelSize; half4 _BaseColor, _Tint2, _PaintColor, _PaintAmount; half _BumpScale, _Roughness, _Specular, _Scatter, _Detail, _HairShift, _Cutoff; float _DetailScale, _Strand;
         CBUFFER_END
-        TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap); TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap); TEXTURE2D(_RoughMap); SAMPLER(sampler_RoughMap);
+        TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap); TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap); TEXTURE2D(_RoughMap); SAMPLER(sampler_RoughMap); TEXTURE2D(_PaintMap);
+        // cropped hair and stubble on the skin of the player that people put together themselves
+        half Painted(float2 uv) { half4 p = SAMPLE_TEXTURE2D(_PaintMap, sampler_BaseMap, uv) * _PaintAmount; return saturate(max(max(p.x, p.y), max(p.z, p.w))); }
         float4 _PadelFrame;   // x: frames are blended over time, y: moves the grain every frame
         float Grain1(float2 p) { p = frac(p * float2(.1031, .1130)); p += dot(p, p.yx + 33.33); return frac((p.x + p.y) * p.x * 7.1); }
         float Grain(float2 p) { float2 i = floor(p), f = frac(p); f = f * f * (3 - 2 * f); return lerp(lerp(Grain1(i), Grain1(i + float2(1, 0)), f.x), lerp(Grain1(i + float2(0, 1)), Grain1(i + 1), f.x), f.y); }
@@ -60,6 +65,7 @@ Shader "Padel/Character"
             #pragma fragment Frag
             #pragma shader_feature_local _KIND_SKIN _KIND_HAIR _KIND_EYE _KIND_CLOTH
             #pragma shader_feature_local_fragment _PADEL_ALPHA
+            #pragma shader_feature_local_fragment _PAINT
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
@@ -132,6 +138,9 @@ Shader "Padel/Character"
                 alpha = HairAlpha(i.uv, tex.a); alpha = saturate((alpha - _Cutoff) / max(fwidth(alpha), .08) + .5); clip(alpha - .04);
             #endif
                 half3 col = tex.rgb * _BaseColor.rgb, t = normalize(i.t.xyz + 1e-4), bt = cross(n, t) * i.t.w;
+            #if defined(_PAINT)
+                col = lerp(col, _PaintColor.rgb, Painted(i.uv));
+            #endif
                 if (!front && dot(n, v) < 0) n = -n;
             #if defined(_KIND_SKIN) || defined(_KIND_CLOTH)
                 half3 nt = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), _BumpScale); half3 nn = normalize(nt.x * t + nt.y * bt + nt.z * n);
@@ -160,6 +169,9 @@ Shader "Padel/Character"
             #endif
                 S s; s.col = tex.rgb * _BaseColor.rgb; float3 n = normalize(i.n); float3 t = normalize(i.t.xyz + 1e-5), bt = cross(n, t) * i.t.w; s.v = GetWorldSpaceNormalizeViewDir(i.ws); s.thin = 0; s.tan = bt; float dist = distance(i.ws, _WorldSpaceCameraPos); half close = saturate(1.6 - dist * .55);
                 float3 nt = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), _BumpScale); s.rough = _Roughness * SAMPLE_TEXTURE2D(_RoughMap, sampler_RoughMap, i.uv).g; s.spec = _Specular; half ao = 1;
+            #if defined(_PAINT)
+                { half k = Painted(i.uv); s.col = lerp(s.col, _PaintColor.rgb, k); s.rough = lerp(s.rough, .95, k); }
+            #endif
             #if defined(_KIND_SKIN) && !defined(PADEL_PHONE)
                 {
                     float2 q = i.uv * _DetailScale; half see = saturate(1.6 - max(length(ddx(q)), length(ddy(q))) * 1.5);

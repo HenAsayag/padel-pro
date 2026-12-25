@@ -42,6 +42,20 @@ public class SimTests
         Assert.AreEqual(Phase.MatchOver, m.Phase); Assert.GreaterOrEqual(m.Score.Winner, 0);
     }
 
+    // one against one
+    [TestCase(.15f)] [TestCase(.5f)] [TestCase(.9f)] public void OneOnOneFinishesWithTwoPlayers(float difficulty)
+    {
+        var m = new MatchSim(-1, 7, true, Drill.None, 1, true) { Difficulty = difficulty }; int far = 0, near = 0, wrong = 0, points = 0, hits = 0, last = -1, same = 0;
+        m.OnHit += (p, s) => { if (p.Away) wrong++; else if (p.Team == 0) near++; else far++; if (m.RallyHits == 1 && Mathf.Abs(p.Pos.z) < 6) wrong++; }; m.OnPoint += (t, r, g) => { points++; hits += m.RallyHits; if (g) { if (m.Server.Index == last) same++; last = m.Server.Index; } };
+        while (m.Phase != Phase.MatchOver && m.Time < 5400) { m.Tick(1 / 60f); foreach (var p in m.Players) if (p.Away != (p.Index % 2 == 1) || !p.Away && (Mathf.Abs(p.Pos.x) > 12.1f || p.Pos.z * p.Forward > 0)) wrong++; }
+        Assert.AreEqual(Phase.MatchOver, m.Phase); Assert.AreEqual(0, wrong); Assert.AreEqual(0, same, "the serve changes after every game"); Assert.Greater(near, 20); Assert.Greater(far, 20); Assert.That(hits / (float)points, Is.InRange(5f, 26f));
+    }
+    [Test] public void OneOnOneServesDiagonally()
+    {
+        var m = new MatchSim(-1, 3, true, Drill.None, 1, true) { Difficulty = .5f }; int seen = 0; m.OnHit += (p, s) => { if (m.RallyHits != 1) return; seen++; Assert.AreEqual(m.Server, p); Assert.AreEqual(2 - p.Index, m.Receiver.Index); Assert.Less(m.Receiver.Pos.x * p.Pos.x, 0); };
+        while (m.Phase != Phase.MatchOver && m.Time < 5400) m.Tick(1 / 60f); Assert.Greater(seen, 10);
+    }
+
     [Test] public void QuickMatchUsesAdvantage()
     {
         var s = new Score(true); Win(s, 0, 3); Win(s, 1, 3); Assert.IsTrue(s.Deuce); Assert.IsFalse(s.Win(0)); Assert.AreEqual("AD", s.Text(0)); Assert.IsTrue(s.GamePoint(0)); s.Win(1); Assert.IsTrue(s.Deuce); s.Win(1); Assert.IsTrue(s.Win(1)); Assert.AreEqual(1, s.Games[1]);
@@ -113,7 +127,7 @@ public class SimTests
     }
     // ---- the game over the internet
     static byte[] Bytes(MatchSim m) { var w = new Wire().Write(); m.Sync(w); Assert.IsFalse(w.Bad); var b = new byte[w.N]; System.Buffer.BlockCopy(w.B, 0, b, 0, w.N); return b; }
-    static MatchSim Shared(uint luck, bool versus) { var m = new MatchSim(0, 1, true) { Even = versus, Luck = luck }; m.Players[versus ? 2 : 1].Human = true; return m; }
+    static MatchSim Shared(uint luck, bool versus, bool solo = false) { var m = new MatchSim(0, 1, true, Drill.None, 1, solo) { Even = versus, Luck = luck }; m.Players[versus ? 2 : 1].Human = true; return m; }
     /// <summary>The controls of somebody who hits in time.</summary>
     static PlayerInput Hands(MatchSim m, Athlete p, ref float down)
     {
@@ -121,9 +135,9 @@ public class SimTests
         if (down < 0 && (serve || m.Phase == Phase.Rally && left < .9f && left > .3f && p.Swing == Swing.None && !p.Armed)) { down = m.Time; i.Press = true; i.Ask = (int)(m.Time * 3) % 3 == 0 ? Ask.Drop : Ask.Any; } else if (down >= 0 && (m.Time - down > .4f || left < .34f || m.Time < down)) { down = -1; i.Release = true; } return i;
     }
     /// <summary>A match that is written down and restored in another object goes on in exactly the same way. Fails when a new value is missing in MatchState.</summary>
-    [TestCase(true)] [TestCase(false)] public void RestoredMatchGoesOnTheSame(bool versus)
+    [TestCase(true, false)] [TestCase(false, false)] [TestCase(true, true)] public void RestoredMatchGoesOnTheSame(bool versus, bool solo)
     {
-        int o = versus ? 2 : 1, tried = 0; var m = Shared(77, versus); var twin = Shared(5, versus); float a = -1, b = -1; int check = 0;
+        int o = versus ? 2 : 1, tried = 0; var m = Shared(77, versus, solo); var twin = Shared(5, versus, solo); float a = -1, b = -1; int check = 0;
         for (int k = 0; k < 120 * 90 && m.Phase != Phase.MatchOver; k++)
         {
             var x = Move6.From(Hands(m, m.Players[0], ref a), 0); var y = Move6.From(Hands(m, m.Players[o], ref b), 0); m.Apply(0, x); m.Apply(o, y); m.Step();
@@ -132,9 +146,9 @@ public class SimTests
         Assert.Greater(tried, 100);
     }
     /// <summary>Two copies of a match, joined by a slow line that loses packets, tell the same points.</summary>
-    [TestCase(true, 0, 0f)] [TestCase(true, 6, .05f)] [TestCase(false, 6, .05f)] public void BothComputersSeeTheSameMatch(bool versus, int late, float loss)
+    [TestCase(true, 0, 0f, false)] [TestCase(true, 6, .05f, false)] [TestCase(false, 6, .05f, false)] [TestCase(true, 6, .05f, true)] public void BothComputersSeeTheSameMatch(bool versus, int late, float loss, bool solo)
     {
-        Duel h = new Duel(true, versus, 99, true, 1, .5f, .9f, 1.1f), g = new Duel(false, versus, 1, true, 1, .5f, .9f, 1.1f); var r = new System.Random(3); var line = new System.Collections.Generic.List<(int at, Duel to, byte[] b)>(); int now = 0;
+        Duel h = new Duel(true, versus, 99, true, 1, .5f, .9f, 1.1f, solo), g = new Duel(false, versus, 1, true, 1, .5f, .9f, 1.1f, solo); var r = new System.Random(3); var line = new System.Collections.Generic.List<(int at, Duel to, byte[] b)>(); int now = 0;
         void Join(Duel from, Duel to) => from.Send = w => { if (r.NextDouble() < loss) return; var b = new byte[w.N]; System.Buffer.BlockCopy(w.B, 0, b, 0, w.N); line.Add((now + late + r.Next(2), to, b)); }; Join(h, g); Join(g, h); string p = "", q = ""; h.Show.OnPoint += (t, why, game) => p += t; g.Show.OnPoint += (t, why, game) => q += g.Turned ? 1 - t : t;
         float a = -1, b2 = -1; h.Ready = g.Ready = true; for (; now < 60 * 90; now++)
         {

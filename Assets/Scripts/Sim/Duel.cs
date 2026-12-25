@@ -29,11 +29,11 @@ namespace Padel
         /// <summary>For the test log: how far the guest's picture had to be corrected, how often it was, and how many steps were played again.</summary>
         public float WorstFix { get; private set; } public float SumFix { get; private set; } public int Fixes { get; private set; } public int Replayed { get; private set; } public int LatePresses { get; private set; } public int Slack { get; private set; } public int Lead => Host ? 0 : Core.Frame - ahead; public int Bytes { get; private set; }
 
-        /// <summary>versus: the two people stand against each other, each with a computer partner; otherwise they are partners.</summary>
-        public Duel(bool host, bool versus, uint luck, bool quick, int sets, float level, float forgive, float help)
+        /// <summary>versus: the two people stand against each other, each with a computer partner; otherwise they are partners. solo: against each other without anybody else.</summary>
+        public Duel(bool host, bool versus, uint luck, bool quick, int sets, float level, float forgive, float help, bool solo = false)
         {
-            Host = host; int other = versus ? 2 : 1; Mine = host ? 0 : other; Theirs = host ? other : 0; Turned = !host && versus;
-            MatchSim New() { var m = new MatchSim(0, 1, quick, Drill.None, sets) { Even = versus, Difficulty = level, Forgive = forgive, TimingHelp = help, Luck = luck | 1 }; m.Players[other].Human = true; return m; }
+            versus |= solo; Host = host; int other = versus ? 2 : 1; Mine = host ? 0 : other; Theirs = host ? other : 0; Turned = !host && versus;
+            MatchSim New() { var m = new MatchSim(0, 1, quick, Drill.None, sets, solo) { Even = versus, Difficulty = level, Forgive = forgive, TimingHelp = help, Luck = luck | 1 }; m.Players[other].Human = true; return m; }
             Core = New(); Show = host ? Core : New(); map = host ? new[] { 0, 1, 2, 3 } : versus ? new[] { 2, 3, 0, 1 } : new[] { 1, 0, 2, 3 }; for (int i = 0; i < Ring; i++) theirsAt[i] = -1; sure = new Score(quick, sets);
             if (!host) { Core.OnContact += (e, p, v) => { if (!again) Show.Tell(e, Turned ? new Vector3(-p.x, p.y, -p.z) : p, v); }; hitShown = Core.Flight; Core.Look(1); Show.Mirror(Core, map, Turned, sure); }
         }

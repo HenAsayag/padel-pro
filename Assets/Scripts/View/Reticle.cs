@@ -24,16 +24,16 @@ namespace Padel
         protected override void OnPopulateMesh(VertexHelper v)
         {
             v.Clear(); if (!Eye || Glow <= .01f) return; vh = v; var c = Px(At); metre = ((Vector2)Eye.WorldToScreenPoint(At + Eye.transform.right) - c).magnitude; line = Mathf.Max(1.2f, UnityEngine.Screen.height / 900f);
-            Disc(Size * .98f, Size * 1.30f, With(Dark, Whole ? .30f : .50f)); if (Whole) Disc(Size, Size * 1.02f, With(Tone, .30f));
+            Disc(Size * .98f, Size * 1.30f, With(Dark, Whole ? .30f : .20f)); if (Whole) Disc(Size, Size * 1.02f, With(Tone, .30f));
             if (Wave >= 0) Arc(0, Mathf.PI * 2, Size * (1 + .8f * Wave), Size * (.93f + .8f * Wave), With(Tone, .8f * (1 - Wave)), 40);
             if (Whole) { Arc(0, Mathf.PI * 2, Size, Size * .80f, With(Tone, 1), 40); }
             else for (int q = 0; q < 4; q++)
             {
-                float a = q * Mathf.PI / 2 + Spin; Arc(a + .26f, a + Mathf.PI / 2 - .26f, Size, Size * .72f, With(Tone, 1), 12);
+                float a = q * Mathf.PI / 2 + Spin; Arc(a + .26f, a + Mathf.PI / 2 - .26f, Size, Size * .66f, With(Tone, 1), 12);
                 pts[0] = Px(Ring(a, Size * .52f)); pts[1] = Px(Ring(a - .19f, Size * 1.16f)); pts[2] = Px(Ring(a + .19f, Size * 1.16f)); Shape(3, With(Tone, 1), 0);
             }
             for (int i = 0; i < 12; i++) pts[i] = Px(Ring(i * Mathf.PI / 6, Size * .17f)); Shape(12, With(Whole ? Color.white : Tone, 1), 0);
-            if (Pin > 0) Arrow(Px(At + Vector3.up * (.42f + .10f * Mathf.Sin(Time.time * 5))), Mathf.Max(metre * 1.0f, UnityEngine.Screen.height * .036f) * Pin);
+            if (Pin > 0) Arrow(Px(At + Vector3.up * (.42f + .10f * Mathf.Sin(Time.time * 5))), Mathf.Max(metre, UnityEngine.Screen.height * .036f) * Pin);
         }
 
         Vector3 Ring(float a, float r) => At + new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r);

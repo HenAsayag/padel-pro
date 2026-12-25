@@ -46,9 +46,11 @@ namespace Padel
         static RectTransform Full(string n, Transform p) { var r = Ui.Node(p, n, Mid, Vector2.zero, Vector2.zero); r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.sizeDelta = Vector2.zero; return r; }
 
         /// <summary>who: list of player numbers, ours first.</summary>
-        public void Teams(int[] who, Texture[] pictures)
+        public void Teams(int[] who, Texture[] pictures, bool solo)
         {
-            string N(int i) => Profile.Name(who[i]); Ui.Put(names[0], N(0) + " / " + N(1)); Ui.Put(names[1], N(2) + " / " + N(3)); Ui.Put(ip1, N(0) + "\n" + N(1)); Ui.Put(ip2, N(2) + "\n" + N(3)); for (int i = 0; i < 4; i++) { faces[i].texture = pictures[who[i]]; big[i].texture = pictures[who[i]]; }
+            alone = solo;
+            string N(int i) => Profile.Name(who[i]); string Both(int i, string between) => solo ? N(i) : N(i) + between + N(i + 1); Ui.Put(names[0], Both(0, " / ")); Ui.Put(names[1], Both(2, " / ")); Ui.Put(ip1, Both(0, "\n")); Ui.Put(ip2, Both(2, "\n")); for (int i = 0; i < 4; i++) { faces[i].texture = pictures[who[i]]; big[i].texture = pictures[who[i]]; if (i % 2 == 1) { Edge(faces[i]).SetActive(!solo); Edge(big[i]).SetActive(!solo); } }
+            foreach (var t in names) { t.rectTransform.anchoredPosition = new Vector2(solo ? 79 : 122, t.rectTransform.anchoredPosition.y); t.rectTransform.sizeDelta = new Vector2(solo ? 247 : 204, 50); }
             foreach (var t in names) t.fontSize = t.text.Length > 19 ? 17 : 21;
         }
         public void ShowPlay(bool on) { play.alpha = on ? 1 : 0; play.gameObject.SetActive(on); if (on) { banner.alpha = show = 0; until = -1; chipBox.gameObject.SetActive(false); chipUntil = 0; } }
@@ -75,8 +77,8 @@ namespace Padel
             if (!d)
             {
                 for (int t = 0; t < 2; t++) { Set(games[t], m.Score.Games[t].ToString()); var now = m.Score.Text(t); if (points[t].text != now) { points[t].text = now; pop[t] = 1; } for (int k = 0; k < 2; k++) Set(sets[t, k], k < m.Score.Finished.Count ? (t == 0 ? m.Score.Finished[k].a : m.Score.Finished[k].b).ToString() : ""); }
-                serve.anchoredPosition = new Vector2(105, -24 - m.Server.Team * 50);
-                if (m.Score.Winner < 0) { string who(Athlete a) => Profile.Name(Who[a.Index]); if (m.Phase == Phase.PreServe || m.Phase == Phase.Serving) line = "Serving: " + who(m.Server); string big = m.Score.MatchPoint(0) ? "Match point for us" : m.Score.MatchPoint(1) ? "Match point for them" : m.Score.SetPoint(0) ? "Set point for us" : m.Score.SetPoint(1) ? "Set point for them" : m.Score.GoldenPoint ? "Golden point" : m.Score.TieBreak ? "Tie-break" : m.Score.GamePoint(0) ? "Game point for us" : m.Score.GamePoint(1) ? "Game point for them" : m.Score.Deuce ? "Deuce" : ""; line = line.Length > 0 && big.Length > 0 ? big + "   |   " + line : big + line; }
+                serve.anchoredPosition = new Vector2(alone ? 62 : 105, -24 - m.Server.Team * 50);
+                if (m.Score.Winner < 0) { string who(Athlete a) => Profile.Name(Who[a.Index]); if (m.Phase == Phase.PreServe || m.Phase == Phase.Serving) line = "Serving: " + who(m.Server); string big = m.Score.MatchPoint(0) ? "Match point for " + (alone ? "you" : "us") : m.Score.MatchPoint(1) ? "Match point for them" : m.Score.SetPoint(0) ? "Set point for " + (alone ? "you" : "us") : m.Score.SetPoint(1) ? "Set point for them" : m.Score.GoldenPoint ? "Golden point" : m.Score.TieBreak ? "Tie-break" : m.Score.GamePoint(0) ? "Game point for " + (alone ? "you" : "us") : m.Score.GamePoint(1) ? "Game point for them" : m.Score.Deuce ? "Deuce" : ""; line = line.Length > 0 && big.Length > 0 ? big + "   |   " + line : big + line; }
             }
             if (line != lastLine) { lastLine = line; Ui.Put(state, line); stateBox.gameObject.SetActive(line.Length > 0); }
             breath = me != null ? me.Breath : 1; bool c = me != null && (me.Preparing || me.Pending > 0); if (charge.gameObject.activeSelf != c) charge.gameObject.SetActive(c); if (c) { fill.rectTransform.sizeDelta = new Vector2(Meter * me.Charge, 14); fill.color = me.Ask == Ask.Drop ? me.Charge >= .5f ? new Color(.35f, 1, .5f) : new Color(1, .93f, .78f) : me.Over > 0 ? new Color(1, .22f, .18f) : me.Charge >= MatchSim.SweetLow && me.Charge <= MatchSim.SweetHigh ? new Color(.35f, 1, .5f) : new Color(1, .93f, .78f); }
@@ -85,7 +87,7 @@ namespace Padel
         public void Veil(bool on) => play.alpha = on ? 0 : 1;
         public void Quiet(bool on) { if (on && charge.gameObject.activeSelf) charge.gameObject.SetActive(false); if (hint.enabled == on) hint.enabled = !on; if (on) Frame(false); }
         public void Frame(bool on) { if (frame.gameObject.activeSelf != on) frame.gameObject.SetActive(on); } RectTransform frame;
-        public int[] Who = { 0, 1, 2, 3 }; static void Set(Text t, string s) { if (t.text != s) t.text = s; }
+        static GameObject Edge(RawImage face) => face.transform.parent.parent.gameObject; bool alone; public int[] Who = { 0, 1, 2, 3 }; static void Set(Text t, string s) { if (t.text != s) t.text = s; }
 
         void Update()
         {

@@ -185,7 +185,7 @@ namespace Padel
         void Lobby(IList<Row> rows)
         {
             float W = SheetWidth, H = shape.y; int options = 0, tabs = 0, chip = 0, option = 0; float print = 0, lead = 0; foreach (var r in rows) { if (r.Part == Part.Option) options++; if (r.Part == Part.Nav) { tabs++; title.fontSize = 29; title.font = Ui.Bold; title.text = r.Name(); print += title.preferredWidth; if (r.Strong) lead = title.preferredWidth; } } Ui.Put(title, Title); int navSize = Mathf.Clamp((int)(29 * (SheetWidth - 262 - 16 * tabs) / Mathf.Max(1, print)), 20, 29); print *= navSize / 29f; lead *= navSize / 29f;
-            float panel = H * .40f, gap = 18, playW = Mathf.Clamp(W * .33f, 360, 600), chipW = W - playW - 4 * 16, x = 0; float[] share = { .30f, .23f, .20f, .27f };
+            float panel = H * .40f, gap = 18, playW = Mathf.Clamp(W * .29f, 340, 560), chipW = W - playW - 5 * 16, x = 0; float[] share = { .15f, .235f, .19f, .175f, .25f };
             title.fontSize = options > 0 ? 44 : 42; title.rectTransform.anchoredPosition = new Vector2(0, options > 0 ? -panel - 14 : -10); sub.fontSize = 22; sub.rectTransform.anchoredPosition = new Vector2(2, -65);
             if (options > 0) { var p = Ui.Box(sheet, "Panel", new Vector2(0, 1), new Vector2(-padL - 200, -panel), new Vector2(shape.x + 400, H - panel + 80), new Color(Ui.Panel.r, Ui.Panel.g, Ui.Panel.b, 1)); p.pixelsPerUnitMultiplier = .6f; p.raycastTarget = true; }
             else Ui.Label(sheet, "VS", 84, Color.white, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(shape.x * .5f - padL - 100, -H * .47f + 50), new Vector2(200, 100), true, true);
@@ -193,7 +193,7 @@ namespace Padel
             for (int k = 0; k < rows.Count; k++)
             {
                 var r = rows[k]; int id = k; var it = new Item { row = r }; Rect q = default; var at = r.Part;
-                if (at == Part.Play) q = new Rect(W - playW, H - 164, playW, 138); else if (at == Part.Chip) { float w = chipW * share[chip++ % 4]; q = new Rect(x, H - 154, w, 118); x += w + 16; } else if (at == Part.Player) q = new Rect(0, 0, 230, 74); else if (at == Part.Done) q = new Rect(W - 190, panel + 16, 190, 76); else if (at == Part.Option) { float w = (W - (options - 1) * gap) / options; q = new Rect(option++ * (w + gap), panel + 108, w, H - panel - 108 - 30); }
+                if (at == Part.Play) q = new Rect(W - playW, H - 164, playW, 138); else if (at == Part.Chip) { float w = chipW * share[chip++ % 5]; q = new Rect(x, H - 154, w, 118); x += w + 16; } else if (at == Part.Player) q = new Rect(0, 0, 230, 74); else if (at == Part.Done) q = new Rect(W - 190, panel + 16, 190, 76); else if (at == Part.Option) { float w = (W - (options - 1) * gap) / options; q = new Rect(option++ * (w + gap), panel + 108, w, H - panel - 108 - 30); }
                 it.back = Ui.Box(page, "Tile", new Vector2(0, 1), Vector2.zero, q.size, Color.clear); it.rt = it.back.rectTransform; it.back.raycastTarget = true; var mid = Vector2.one * .5f; float room = q.width - 40;
                 if (at == Part.Play || at == Part.Done) { it.name = Ui.Label(it.rt, r.Name(), at == Part.Play ? 70 : 34, Ui.Ink, TextAnchor.MiddleCenter, mid, Vector2.zero, q.size, true); }
                 else if (at == Part.Nav)

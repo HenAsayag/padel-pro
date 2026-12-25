@@ -24,10 +24,10 @@
 /photos/
 # player likenesses stay on this computer (models, and the copies Unity extracts from them)
 /Assets/Models/player*
-/Assets/Textures/P[1-4]_*
-/Assets/Meshes/P[1-4]_*
+/Assets/Textures/P[1-5]_*
+/Assets/Meshes/P[1-5]_*
 /Assets/Meshes/Player*
-/Assets/Materials/P[1-4]_*
+/Assets/Materials/P[1-5]_*
 /Assets/Prefabs/Player*
 /Screenshots/
 /Build-Mac/

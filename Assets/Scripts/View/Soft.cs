@@ -52,13 +52,13 @@ namespace Padel
         }
 
         // ---- the circle of every other shot: always on the far court while the ball is in play
-        float aimSize, aimGlow, aimSpin; bool steered, aimOn; Reticle reticle;
+        float aimSize, aimGlow, aimSpin; bool steered, aimOn; Reticle reticle; static readonly Color Ripe = new Color(.45f, 1f, .60f), Load = new Color(1f, .74f, .36f);
         void ShowAim(float dt)
         {
-            bool serve = me != null && sim.Phase == Phase.PreServe && sim.Server == me && sim.Drill == Drill.None, on = me != null && !demo && !soft && mode == Mode.Play && (serve || sim.Phase == Phase.Rally || sim.Phase == Phase.Serving && sim.Server == me); if (!on) { aimOn = false; return; }
-            bool mine = serve || Loading || sim.HitTeam != me.Team && me.Plan.Valid; float p = me.Charge, size = .52f + 1.05f * sim.Spread(me), glow = mine ? 1 : .45f; var at = new Vector3(me.AimPoint.x, .018f, me.AimPoint.z);
+            bool serve = me != null && sim.Phase == Phase.PreServe && sim.Server == me && sim.Drill == Drill.None, on = Profile.Circle && me != null && !demo && !soft && mode == Mode.Play && (serve || sim.Phase == Phase.Rally || sim.Phase == Phase.Serving && sim.Server == me); if (!on) { aimOn = false; return; }
+            bool mine = serve || Loading || sim.HitTeam != me.Team && me.Plan.Valid; float p = me.Charge, size = .30f + .62f * sim.Spread(me), glow = mine ? 1 : .72f; var at = new Vector3(me.AimPoint.x, .018f, me.AimPoint.z);
             if (!aimOn) { aimOn = true; aimAt = at; aimSize = size; aimGlow = 0; } float s = 1 - Mathf.Exp(-16 * dt); aimAt = Vector3.Lerp(aimAt, at, s); aimSize = Mathf.Lerp(aimSize, size, s); aimGlow = Mathf.Lerp(aimGlow, glow, 1 - Mathf.Exp(-9 * dt));
-            aimSpin += (me.Preparing ? 1.9f : .7f) * dt; reticle.At = aimAt; reticle.Size = aimSize; reticle.Glow = aimGlow; reticle.Spin = aimSpin; reticle.Whole = false; reticle.Wave = -1; reticle.Pin = mine ? 1 : .75f; reticle.Tone = !me.Armed && !Loading ? Color.white : p >= MatchSim.SweetLow && p <= MatchSim.SweetHigh ? Free : new Color(1f, .62f, .12f); reticle.Show();
+            aimSpin += (me.Preparing ? 1.9f : .7f) * dt; reticle.At = aimAt; reticle.Size = aimSize; reticle.Glow = aimGlow; reticle.Spin = aimSpin; reticle.Whole = false; reticle.Wave = -1; reticle.Pin = mine ? .62f : .50f; reticle.Tone = !me.Armed && !Loading ? Color.white : p >= MatchSim.SweetLow && p <= MatchSim.SweetHigh ? Ripe : Load; reticle.Show();
             if (mine && !serve && aimTips < 2 && !aimTold) { aimTips++; hud.Chip(Say("The circle follows {move}")); } aimTold = mine && !serve;
         }
         bool aimTold;

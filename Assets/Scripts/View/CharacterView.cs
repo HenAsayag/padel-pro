@@ -47,7 +47,7 @@ namespace Padel
             var ln = new[] { "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase", "RightUpLeg", "RightLeg", "RightFoot", "RightToeBase" }; for (int i = 0; i < 8; i++) legs[i] = B(ln[i]);
             var inv = Quaternion.Inverse(transform.rotation) * transform.rotation; headFwd = Quaternion.Inverse(Head.rotation) * transform.rotation * inv;
             eyeFwdL = Quaternion.Inverse(eyeL.rotation) * transform.rotation; eyeFwdR = Quaternion.Inverse(eyeR.rotation) * transform.rotation; eyeRestL = eyeL.localRotation; eyeRestR = eyeR.localRotation;
-            foreach (var m in GetComponentsInChildren<MeshRenderer>()) if (m.name == "SidesFix") fine.Add(m);
+            foreach (var m in GetComponentsInChildren<MeshRenderer>()) if (m.name.StartsWith("Sides")) fine.Add(m);
             foreach (var s in GetComponentsInChildren<SkinnedMeshRenderer>())
             {
                 if (s.name.StartsWith("Sides") || s.name.StartsWith("Beard") || s.name.StartsWith("Brows") || s.name.StartsWith("Lash") || s.name.StartsWith("Baby")) { fine.Add(s); s.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
@@ -123,9 +123,22 @@ namespace Padel
             React(dt, true); LookAt(eye, 1, dt); Mood(dt, 1, happy ? .45f : .12f);
         }
 
+        /// <summary>Puts the chosen hair, beard and colours on a self-made player. The four people always look like themselves.</summary>
+        void Wear(int player)
+        {
+            var look = Profile.Look(player); if (look == null) return; Material[] Mine(Material[] a, string part) { bool other = false; for (int i = 0; i < a.Length; i++) { var c = Looks.Colour(a[i], player, look, part); other |= c != a[i]; a[i] = c; } return other ? a : null; }
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+            {
+                string n = r.name.EndsWith("Fix") ? r.name.Substring(0, r.name.Length - 3) : r.name;
+                if (Looks.Part(n)) { bool on = Looks.Worn(look, n) && !(r is SkinnedMeshRenderer s && !s.sharedMesh); if (r.gameObject.activeSelf != on) r.gameObject.SetActive(on); if (!on) continue; }
+                var mine = Mine(r.sharedMaterials, n); if (mine != null) r.sharedMaterials = mine;
+            }
+            foreach (var s in swaps) if (s.r && s.all != null) { Mine(s.all, s.r.name); Mine(s.few, s.r.name); }
+        }
         /// <summary>Recolours the shirt, shorts and skirt. The change is made once per garment texture and kept.</summary>
         public void Dress(int player, int kit, Venue v)
         {
+            Wear(player); player = Profile.Model(player);
             foreach (var r in GetComponentsInChildren<Renderer>()) if (r.sharedMaterial && r.sharedMaterial.name.Contains("Kit_"))
             {
                 var m = r.sharedMaterial; if (!original.TryGetValue(r, out var src)) original[r] = src = m.GetTexture("_BaseMap"); if (!src) continue; if (kit == 0) { if (m.GetTexture("_BaseMap") != src) r.material.SetTexture("_BaseMap", src); continue; }

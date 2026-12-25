@@ -1,7 +1,7 @@
 {
  "name": "Padel Pro",
  "short_name": "Padel Pro",
- "description": "Padel doubles in the browser",
+ "description": "Padel in the browser, doubles or one on one",
  "id": "./",
  "start_url": "./",
  "scope": "./",
