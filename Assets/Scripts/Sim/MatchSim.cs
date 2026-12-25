@@ -14,7 +14,24 @@ namespace Padel
 
     /// <summary>What a human wants this frame. Move and Aim: x across, y depth, -1..1 as seen from behind the player.
     /// Steer is false when nobody touches the aim; the last aim is then kept. Press and Release are edges.</summary>
-    public struct PlayerInput { public Vector2 Move, Aim; public bool Steer, ResetAim, Press, Release, Cancel, Sprint; public Ask Ask; }
+    /// <summary>The controls of one person. Loose: the aim only follows the running hand, nobody chose it on purpose.</summary>
+    public struct PlayerInput { public Vector2 Move, Aim; public bool Steer, ResetAim, Press, Release, Cancel, Sprint, Loose; public Ask Ask; }
+
+    /// <summary>The hand that runs also steers the circle where the ball will land: at once while the player stands ready, more calmly while running,
+    /// and hardly in depth then, because whoever runs back for a ball does not want a short one.</summary>
+    public static class AimStick
+    {
+        public const float Quick = 6.5f, Calm = 3f, Home = 1.6f;
+        /// <summary>A round stick reaches the corners of the court.</summary>
+        public static Vector2 Square(Vector2 v) { float m = Mathf.Max(Mathf.Abs(v.x), Mathf.Abs(v.y)); if (m < .01f) return Vector2.zero; v *= v.magnitude / m; return new Vector2(Mathf.Clamp(v.x, -1, 1), Mathf.Clamp(v.y, -1, 1)); }
+        public static Vector2 Follow(Vector2 aim, Vector2 hand, bool stands, float dt)
+        {
+            if (hand.magnitude < .25f) return aim; var to = Square(hand); if (!stands) to = new Vector2(to.x * .85f, to.y * (to.y > 0 ? .5f : .25f));
+            return Vector2.MoveTowards(aim, to, (stands ? Quick : Calm) * dt);
+        }
+        /// <summary>After the own shot the circle returns to the middle of the far court, so every ball starts from a safe aim.</summary>
+        public static Vector2 Rest(Vector2 aim, float dt) => Vector2.MoveTowards(aim, Vector2.zero, Home * dt);
+    }
 
     public class Athlete
     {
@@ -236,7 +253,7 @@ namespace Padel
         /// <summary>Both opponents are at the net or on their way there, so the space is behind them.</summary>
         public bool NetTaken(int team) { for (int i = 0; i < 2; i++) { var o = Players[(1 - team) * 2 + i]; if ((o.Pos.z + o.Velocity.z * .35f) * -o.Forward > 5f) return false; } return true; }
         /// <summary>The plain button answers a taken net with a lob, unless the person aims somewhere.</summary>
-        bool Lobs(Athlete p, Swing s) => p.Ask == Ask.Lob || p.Human && p.Ask == Ask.Any && Drill == Drill.None && Phase == Phase.Rally && p.Aim.magnitude < .35f && !Overhead(s) && !Volley(s) && NetTaken(p.Team);
+        bool Lobs(Athlete p, Swing s) => p.Ask == Ask.Lob || p.Human && p.Ask == Ask.Any && Drill == Drill.None && Phase == Phase.Rally && (p.Aim.magnitude < .35f || input[p.Index].Loose) && !Overhead(s) && !Volley(s) && NetTaken(p.Team);
 
         void Whiff(Athlete p)
         {
@@ -390,7 +407,7 @@ namespace Padel
             float stretch = Mathf.Clamp01(Flat(p.Pos - p.Plan.Stand) / .6f), f = p.Forward, depth = Mathf.Abs(from.z), s = Skill(p), power = p.Power; Shot shot; Vector3 target; bool kick = false;
             if (p.Human)
             {
-                shot = p.Ask == Ask.Drop ? Shot.Drop : p.Ask == Ask.Lob || p.shot == Shot.Lob && p.Aim.magnitude < .5f ? Shot.Lob : swing == Swing.Smash ? Shot.Smash : swing == Swing.Bandeja ? p.Plan.Glass ? Shot.Bajada : Shot.Bandeja : p.Aim.y < -.45f ? Shot.Chiquita : vol ? Shot.Volley : Shot.Drive;
+                shot = p.Ask == Ask.Drop ? Shot.Drop : p.Ask == Ask.Lob || p.shot == Shot.Lob && (p.Aim.magnitude < .5f || input[p.Index].Loose) ? Shot.Lob : swing == Swing.Smash ? Shot.Smash : swing == Swing.Bandeja ? p.Plan.Glass ? Shot.Bajada : Shot.Bandeja : p.Aim.y < -.45f ? Shot.Chiquita : vol ? Shot.Volley : Shot.Drive;
                 // a kick needs a high, balanced ball near the net, full load and a diagonal out-and-short aim; straight aim stays a normal smash
                 kick = shot == Shot.Smash && from.y > 2.05f && depth <= 5.8f && stretch < .5f && power >= .85f && Mathf.Abs(p.Aim.x) > .35f && p.Aim.y < -.35f;
                 target = AimAt(p, shot, power);
@@ -483,6 +500,12 @@ namespace Padel
             return score > -1e8f;
         }
 
+        /// <summary>How far a stroke may land from the circle, in metres: small with calm feet at the right place and a good moment.</summary>
+        public float Spread(Athlete p)
+        {
+            float away = Phase == Phase.Rally && hitTeam != p.Team && p.Plan.Valid && p.Swing == Swing.None ? Mathf.Clamp01(Flat(p.Pos - p.Plan.Stand) / .6f) : 0;
+            return (Precision(p.Preparing ? p.Charge : p.Power, p.Over) + away * .5f) * (Kind(p) ? 1 - .5f * Forgive : 1);
+        }
         void Scatter(ref Vector3 t, float e) { t.x += Gauss() * e; t.z += Gauss() * e; }
         int CountAtNet(int team) { int n = 0; foreach (var o in Players) if (o.Team == team && Mathf.Abs(o.Pos.z) < 4.5f) n++; return n; }
 

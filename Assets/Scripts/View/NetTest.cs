@@ -61,7 +61,8 @@ namespace Padel
             // together
             if (host) { yield return To(1); yield return Tap(Key.Enter); } yield return Until(() => inLobby && mode == Mode.Menu && !busy, 9, "back on the match page"); yield return new WaitForSeconds(.8f); if (host) { yield return To(3); yield return Tap(Key.RightArrow); Check(!room.Versus, "together"); yield return new WaitForSeconds(1); yield return Snap(dir, S("b_lobby")); yield return To(0); yield return Tap(Key.Enter); }
             yield return Until(() => mode == Mode.Play && duel.Running, 25, "the second match runs"); robot = true; Check(sim.Players[1].Human && !sim.Players[2].Human && who_(0) == MyCast && who_(1) == OtherCast, "the other person is the partner"); yield return Frame(500); yield return Snap(dir, S("c_together")); yield return Frame(1100); Numbers("together"); yield return Snap(dir, S("d_together"));
-            if (!host) { robot = false; yield return null; yield return null; yield return Tap(Key.Escape); yield return To(2); yield return Tap(Key.Enter); yield return Until(() => mode == Mode.Menu && !busy, 6, "the guest leaves"); }
+            if (!host) { yield return new WaitForSeconds(1.5f); robot = false; yield return null; yield return null; yield return Tap(Key.Escape);      // the guest runs ahead of the host, who needs a moment to get to the same step
+                yield return To(2); yield return Tap(Key.Enter); yield return Until(() => mode == Mode.Menu && !busy, 6, "the guest leaves"); }
             else { yield return Until(() => mode == Mode.Menu && !busy && menu.IsOpen, 12, "the host hears about it"); yield return new WaitForSeconds(.8f); Check(menu.Title.EndsWith("left"), menu.Title); yield return Snap(dir, S("e_left")); } Check(link == null && Profile.Names == null, "everything is closed");
             StopCoroutine(hands); Put(file, (bad == 0 ? "ALL CHECKS OK" : bad + " CHECKS FAILED") + notes); Application.Quit();
         }

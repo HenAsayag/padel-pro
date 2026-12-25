@@ -161,7 +161,22 @@ public class SimTests
         Assert.Greater(balls, 20); return back / (float)balls;
     }
     /// <summary>Nobody runs for the person: who stays where he is loses most of the balls, who runs keeps most of them.</summary>
-    [TestCase(.45f, .5f)] [TestCase(.2f, .45f)] public void ThePersonHasToRun(float forgive, float most) { float run = Returns(true, forgive), stay = Returns(false, forgive); Assert.Greater(run, .75f); Assert.Less(stay, most); Assert.Greater(run - stay, .3f); }
+    [TestCase(.85f, .65f)] [TestCase(.55f, .5f)] [TestCase(.4f, .45f)] public void ThePersonHasToRun(float forgive, float most) { float run = Returns(true, forgive), stay = Returns(false, forgive); Assert.Greater(run, .75f); Assert.Less(stay, most); Assert.Greater(run - stay, .3f); }
+    /// <summary>The running hand steers the circle: calmly while running, at once at the right place; let go, it stays; after the own shot it goes home.</summary>
+    [Test] public void TheRunningHandSteersTheCircle()
+    {
+        const float dt = 1 / 60f; var a = Vector2.zero; for (int i = 0; i < 12; i++) a = AimStick.Follow(a, Vector2.left, false, dt); Assert.Less(a.x, -.5f); Assert.Greater(a.x, -.7f); for (int i = 0; i < 60; i++) a = AimStick.Follow(a, Vector2.down, false, dt); Assert.Greater(a.y, -.3f, "running back must not make a short ball");
+        a = Vector2.left; for (int i = 0; i < 20; i++) a = AimStick.Follow(a, Vector2.right, true, dt); Assert.Greater(a.x, .95f); Assert.AreEqual(a, AimStick.Follow(a, new Vector2(.1f, 0), true, dt)); for (int i = 0; i < 40; i++) a = AimStick.Rest(a, dt); Assert.AreEqual(Vector2.zero, a);
+        var corner = AimStick.Square(new Vector2(.7072f, .7072f)); Assert.Greater(corner.x, .99f); Assert.Greater(corner.y, .99f); Assert.AreEqual(.5f, AimStick.Square(new Vector2(.5f, 0)).x, .001f);
+        var w = Move6.From(new PlayerInput { Steer = true, Loose = true }, 0); Assert.IsTrue(w.Input.Loose); Assert.IsTrue(w.Held.Input.Loose);
+    }
+    /// <summary>An aim that only follows the running hand keeps the lob over a taken net; an aim chosen on purpose does not.</summary>
+    [Test] public void OnlyAChosenAimSwitchesTheLobOff()
+    {
+        int Lobs(bool loose) { int n = 0; for (int seed = 1; seed <= 10; seed++) { var m = new MatchSim(0, seed, true) { Difficulty = .55f, Forgive = .55f }; var p = m.Players[0]; float down = -1; m.OnHit += (h, s) => { if (h == p && s == Shot.Lob) n++; };
+            for (int k = 0; k < 60 * 40; k++) { foreach (var o in m.Players) if (o.Team == 1 && m.Phase == Phase.Rally && m.HitTeam == 1 && m.RallyHits > 1) { o.Pos = new Vector3(Mathf.Sign(o.Pos.x) * 2.2f, 0, 2.5f); o.Velocity = Vector3.zero; } var i = new PlayerInput(); if (p.Plan.Valid) { var d = (p.Plan.Stand - p.Pos) * p.Forward; i.Move = Vector2.ClampMagnitude(new Vector2(d.x, d.z) * 2, 1); } i.Aim = new Vector2(.8f, 0); i.Steer = true; i.Loose = loose; float left = p.Plan.Valid ? p.Plan.Time - m.Time : 9; bool serve = m.Phase == Phase.PreServe && m.Server == p; if (down < 0 && (serve || m.Phase == Phase.Rally && left < .9f && left > .3f && p.Swing == Swing.None && !p.Armed)) { down = m.Time; i.Press = true; } else if (down >= 0 && (m.Time - down > .4f || left < .34f)) { down = -1; i.Release = true; } m.Feed(0, i); m.Tick(1 / 60f); } } return n; }
+        Assert.Greater(Lobs(true), 5); Assert.AreEqual(0, Lobs(false));
+    }
     /// <summary>A soft ball short over the net: opponents far back do not get there, opponents at the net do.</summary>
     [Test] public void ASoftBallBeatsOpponentsWhoAreFarAway()
     {

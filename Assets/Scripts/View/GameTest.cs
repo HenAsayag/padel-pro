@@ -86,7 +86,7 @@ namespace Padel
             // the soft shot: the mark opens at once, moves with the arrows and the ball lands there
             {
                 int soft0 = 0, close = 0; float worstOff = 0; bool opened = false, shown = false; System.Action<Athlete, Shot> hit = (p, x) => { if (p == me && x == Shot.Drop) { soft0++; float off = Flat(sim.Landing - MarkPoint(mark)); worstOff = Mathf.Max(worstOff, off); if (off < 1.6f) close++; } }; sim.OnHit += hit; float g0 = Time.time;
-                while (Time.time - g0 < 45 && soft0 < 4) { bool serving = sim.Phase == Phase.PreServe; Keys(Hands(serving ? Key.Space : Key.F, soft0 % 2 == 0 ? .6f : -.6f, -.5f)); if (soft && dropMark.gameObject.activeSelf) { opened = true; if (!shown && softAge > .3f) { shown = true; yield return Snap(dir, "q_soft"); } } yield return null; }
+                while (Time.time - g0 < 45 && soft0 < 4) { bool serving = sim.Phase == Phase.PreServe; Keys(Hands(serving ? Key.Space : Key.F, soft0 % 2 == 0 ? .6f : -.6f, -.5f)); if (soft && reticle.On) { opened = true; if (!shown && softAge > .3f) { shown = true; yield return Snap(dir, "q_soft"); } } yield return null; }
                 sim.OnHit -= hit; Keys(); down = false; Check(opened && soft0 > 0 && close * 2 >= soft0, $"soft shots with a mark: {soft0}, {close} landed at the mark, widest {worstOff:F1} m");
             }
             // between points: how long play really stops, and the button that starts the next point at once
@@ -137,6 +137,17 @@ namespace Padel
                 }
                 Check(open && Vector2.Distance(first, new Vector2(.35f, -.3f)) < .1f, $"a finger on their court opens the mark right there ({first})"); Check(mark.x < first.x - .2f, $"dragging moves the mark ({mark})"); Check(dropped && Flat(landed - to) < 1.4f, dropped ? $"letting go plays the ball to the mark ({Flat(landed - to):F1} m beside it)" : "letting go plays the ball: no shot came");
                 Finger(6, TP.Began, touch.Where(0) + new Vector2(-190, 0)); yield return null; yield return null; Check(!touch.Soft, "a finger just beside a button opens nothing"); Finger(6, TP.Ended, touch.Where(0)); yield return null; yield return null;
+            }
+            {   // the thumb that runs also steers the circle, and the ball lands in it
+                bool went = false, seen = false, right = false, turnedBack = false, stays = false, struck = false; float off = 9; Vector3 goal = default, land = default; string how = "";
+                for (int go = 0; go < 4 && !(struck && off < 1.6f); go++)
+                {
+                    StartDrill(Drill.Ground); for (float w = 0; w < 6 && !(sim.Phase == Phase.Rally && me.Plan.Valid && me.Plan.Time - sim.Time > .85f); w += Time.deltaTime) yield return null; me.Pos = me.Plan.Stand - Vector3.right * (1.5f * me.Forward); hud.Say("", "", 0); yield return null; float x0 = me.Pos.x * me.Forward; struck = false; sim.OnHit += (p, x) => { if (p == me && !struck) { struck = true; land = sim.Landing; goal = me.AimPoint; } };
+                    Finger(7, TP.Began, L); yield return null; yield return null; Finger(7, TP.Moved, L + new Vector2(Screen.width * .05f, 0)); yield return new WaitForSeconds(.25f); went = me.Pos.x * me.Forward > x0 + .3f; seen = reticle.On; right = me.Aim.x > .3f && aimAt.x * me.Forward > .6f; how = $"ran {me.Pos.x * me.Forward - x0:F1} m, circle {aimAt.x * me.Forward:F1} m to the side"; if (go == 0) yield return Snap(dir, "g_circle1");
+                    Finger(8, TP.Began, touch.Where(0)); yield return null; yield return null; for (float w = 0; w < 1 && !planted && me.Plan.Valid && me.Plan.Time - sim.Time > .45f; w += Time.deltaTime) yield return null; Finger(7, TP.Moved, L - new Vector2(Screen.width * .05f, 0)); yield return new WaitForSeconds(.12f); Finger(7, TP.Ended, L); yield return null; yield return null; float held = me.Aim.x; yield return new WaitForSeconds(.06f); stays = Mathf.Abs(me.Aim.x - held) < .02f; turnedBack = held < .2f; if (go == 0) yield return Snap(dir, "g_circle2");
+                    for (float w = 0; w < 2 && me.Plan.Valid && me.Plan.Time - sim.Time > .30f; w += Time.deltaTime) yield return null; Finger(8, TP.Ended, touch.Where(0)); for (float w = 0; w < 1.5f && !struck; w += Time.deltaTime) yield return null; off = Flat(land - goal);
+                }
+                Check(seen && went && right, $"running to the right takes the circle to the right ({how})"); Check(turnedBack && stays, "at the ring the same thumb turns the circle round, and it stays there"); Check(struck && off < 1.6f, struck ? $"the ball lands in the circle ({off:F1} m beside its middle)" : "the ball lands in the circle: no shot came");
             }
             InputSystem.RemoveDevice(ts); wantTouch = false; EndDrill(); Check(sim == real, "back in the same match"); yield return null;
 

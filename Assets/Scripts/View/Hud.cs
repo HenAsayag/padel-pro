@@ -41,7 +41,7 @@ namespace Padel
             for (int r = 0; r < 2; r++) { var b = Ui.Box(ir, "Team", new Vector2(r == 0 ? 0 : 1, 0), new Vector2(r == 0 ? 90 : -90, 118), new Vector2(560, 156), Ui.Panel); teams[r] = b.rectTransform; Ui.Box(b.transform, "Line", new Vector2(.5f, 0), Vector2.zero, new Vector2(530, 5), r == 0 ? Ui.Accent : Ui.Rival); for (int k = 0; k < 2; k++) big[r * 2 + k] = Ui.Face(b.transform, null, TL, new Vector2(18 + k * 126, -18), 116, r == 0 ? Ui.Accent : Ui.Rival); var t = Ui.Label(b.transform, "", 32, Color.white, TextAnchor.MiddleLeft, new Vector2(1, .5f), new Vector2(-18, 0), new Vector2(262, 120), true); if (r == 0) ip1 = t; else ip2 = t; }
             black = Ui.Box(Canvas.transform, "Fade", Mid, Vector2.zero, new Vector2(4000, 3000), Color.black, false); fade = fadeGoal = 1; ShowPlay(false); intro.alpha = 0;
         }
-        readonly float[] pop = new float[2]; RectTransform breathBox; Image breathFill; float breath = 1, bannerUp = -196;
+        readonly float[] pop = new float[2]; RectTransform breathBox; Image breathFill; float breath = 1;
         RectTransform[] teams; readonly RawImage[] big = new RawImage[4];
         static RectTransform Full(string n, Transform p) { var r = Ui.Node(p, n, Mid, Vector2.zero, Vector2.zero); r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.sizeDelta = Vector2.zero; return r; }
 
@@ -56,7 +56,9 @@ namespace Padel
         public void Fade(bool dark) => fadeGoal = dark ? 1 : 0; public bool Dark => fade > .98f; public bool Clear => fade < .02f;
         public void Hint(string s) => Ui.Put(hint, s); public void ChipOffset(float x) => chipBox.rectTransform.anchoredPosition = new Vector2(x, -26);
         /// <summary>Announcement. The small one stays above the far players, so the next ball is never covered.</summary>
-        public void Say(string a, string b, float seconds, bool ours = true, bool small = false) { bannerBox.localScale = Vector3.one * (small ? .66f : 1); bannerUp = small ? -22 : -196; if (a.Length == 0) { until = -1; return; } Ui.Put(message, a); Ui.Put(sub, b); bannerLine.color = ours ? Ui.Accent : Ui.Rival; until = Time.time + seconds; bannerBox.sizeDelta = new Vector2(Mathf.Clamp(Mathf.Max(message.preferredWidth, sub.preferredWidth) + 90, 420, 1200), b.Length > 0 ? 118 : 78); bannerLine.rectTransform.sizeDelta = new Vector2(bannerBox.sizeDelta.x - 40, 4); }
+        /// <summary>True while the circle is on the far court: headings go to the upper edge then and leave the court free.</summary>
+        public bool FarBusy; bool bannerSmall; float lift;
+        public void Say(string a, string b, float seconds, bool ours = true, bool small = false) { bannerSmall = small; if (a.Length == 0) { until = -1; return; } Ui.Put(message, a); Ui.Put(sub, b); bannerLine.color = ours ? Ui.Accent : Ui.Rival; until = Time.time + seconds; bannerBox.sizeDelta = new Vector2(Mathf.Clamp(Mathf.Max(message.preferredWidth, sub.preferredWidth) + 90, 420, 1200), b.Length > 0 ? 118 : 78); bannerLine.rectTransform.sizeDelta = new Vector2(bannerBox.sizeDelta.x - 40, 4); }
         /// <summary>Small card in the corner: shot name and speed, or the replay mark.</summary>
         public void Chip(string s) { Ui.Put(chip, s); chipBox.rectTransform.sizeDelta = new Vector2(chip.preferredWidth + 44, 48); chipUntil = Time.time + 1.8f; }
         /// <summary>The reason a swing missed, in two words.</summary>
@@ -88,7 +90,7 @@ namespace Padel
         void Update()
         {
             float dt = Profile.Step; fade = Mathf.MoveTowards(fade, fadeGoal, Mathf.Min(dt, .05f) * 3.6f); black.color = new Color(0, 0, 0, Mathf.SmoothStep(0, 1, fade)); black.enabled = fade > 0;
-            show = Mathf.MoveTowards(show, Time.time < until ? 1 : 0, dt * 6); float e = 1 - (1 - show) * (1 - show); banner.alpha = e; bannerBox.anchoredPosition = new Vector2(0, bannerUp + 24 * (1 - e)); float br = breath; if (breathBox.gameObject.activeSelf != br < .985f) breathBox.gameObject.SetActive(br < .985f); breathFill.rectTransform.sizeDelta = new Vector2(Meter * br, 6); breathFill.color = br < .2f ? new Color(1, .45f, .25f) : new Color(.45f, .85f, 1);
+            show = Mathf.MoveTowards(show, Time.time < until ? 1 : 0, dt * 6); float e = 1 - (1 - show) * (1 - show); banner.alpha = e; bannerBox.anchoredPosition = new Vector2(0, Mathf.Lerp(-196, -22, lift) + 24 * (1 - e)); float want = bannerSmall || FarBusy ? 1 : 0; lift = show <= .2f ? want : Mathf.MoveTowards(lift, want, dt * 5); bannerBox.localScale = Vector3.one * Mathf.Lerp(1, bannerSmall ? .66f : Mathf.Clamp(((play.transform as RectTransform).rect.width - 2 * (28 + 486 + 14)) / bannerBox.sizeDelta.x, .5f, .8f), lift); float br = breath; if (breathBox.gameObject.activeSelf != br < .985f) breathBox.gameObject.SetActive(br < .985f); breathFill.rectTransform.sizeDelta = new Vector2(Meter * br, 6); breathFill.color = br < .2f ? new Color(1, .45f, .25f) : new Color(.45f, .85f, 1);
             for (int t = 0; t < 2; t++) { pop[t] = Mathf.MoveTowards(pop[t], 0, dt * 2.6f); points[t].transform.localScale = Vector3.one * (1 + .55f * pop[t] * pop[t]); }
             bool c = Time.time < chipUntil; if (chipBox.gameObject.activeSelf != c) chipBox.gameObject.SetActive(c);
             introShow = Mathf.MoveTowards(introShow, introOn ? 1 : 0, dt * 1.8f); intro.alpha = Mathf.Clamp01(introShow * 2); float q = 1 - Mathf.Pow(1 - introShow, 3); introTop.anchoredPosition = new Vector2(0, 74 * (1 - q)); introLow.anchoredPosition = new Vector2(0, -74 * (1 - q)); for (int r = 0; r < 2; r++) teams[r].anchoredPosition = new Vector2((r == 0 ? 90 : -90) + (r == 0 ? -500 : 500) * (1 - q), 118);

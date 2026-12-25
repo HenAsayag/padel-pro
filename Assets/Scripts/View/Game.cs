@@ -15,9 +15,9 @@ namespace Padel
         public GameObject[] characterPrefabs; public Transform ball; public Camera cam; public Material markerMaterial; public Crowd crowd; public Venue venue;
         MatchSim sim; readonly CharacterView[] views = new CharacterView[4]; Hud hud; Sfx sfx; Athlete me; Transform landing, spot; TrailRenderer trail; Material landMat, spotMat;
         bool demo, paused; Replay replay; float hold; Camera closeUp; CharacterView star; float starTime; float shakeLeft, shakeSize; Vector3 camPos, camLook; Fx fx;
-        bool padUsed; static readonly string PadControls = "Left stick: move, aim while holding   |   Hold A, let go in the green   |   LT sprint   |   R1/RB soft shot   |   Y lob, B smash, X bandeja, RT bajada   |   D-pad up/down: partner to the net/back";
-        static readonly string Controls = Profile.Web ? "Arrows: move, aim while holding   |   A hit: hold, let go in the green   |   S lob   |   D smash   |   F soft shot   |   Shift sprint   |   P pause" : "WASD move, Shift sprint   |   Hold Space, let go in the green   |   Arrows aim   |   F soft shot   |   L lob, I smash, B bandeja, N bajada   |   Partner: E to the net, Q back   |   Esc pause";
-        MatchSim saved; TouchPad touch; Transform aim, target; Material aimMat, targetMat; int[] who = { 0, 1, 2, 3 }; bool swapDue, busy;
+        bool padUsed; static readonly string PadControls = "Left stick: run and aim   |   Hold A, let go in the green   |   LT sprint   |   R1/RB soft shot   |   Y lob, B smash, X bandeja, RT bajada   |   D-pad up/down: partner to the net/back";
+        static readonly string Controls = Profile.Web ? "Arrows: run and aim   |   A hit: hold, let go in the green   |   S lob   |   D smash   |   F soft shot   |   Shift sprint   |   P pause" : "WASD run and aim, Shift sprint   |   Hold Space, let go in the green   |   F soft shot   |   L lob, I smash, B bandeja, N bajada   |   Partner: E to the net, Q back   |   Esc pause";
+        MatchSim saved; TouchPad touch; Transform target; Material targetMat; int[] who = { 0, 1, 2, 3 }; bool swapDue, busy;
         static readonly (string name, int fps, int height)[] Quality = { ("Saver, 30 / 540p", 30, 540), ("Balanced, 60 / 900p", 60, 900), ("High, 60 / 1080p", 60, 1080), ("Ultra", 0, 9999) };
 
         void Start()
@@ -25,7 +25,7 @@ namespace Padel
             var args = Environment.GetCommandLineArgs(); int shots = Array.IndexOf(args, "-padelShots"); Profile.Frozen = shots >= 0; SetQuality(Profile.Quality); if (Application.isMobilePlatform) Screen.sleepTimeout = SleepTimeout.NeverSleep;
             hud = new GameObject("HUD").AddComponent<Hud>(); sfx = new GameObject("Sound").AddComponent<Sfx>(); menu = new GameObject("Menu").AddComponent<Menu>(); menu.Sound = sfx.Click; fx = new GameObject("Effects").AddComponent<Fx>(); fx.Build(venue.parts.fx);
             touch = hud.gameObject.AddComponent<TouchPad>(); touch.Build(hud.Canvas, Ui.Bold); touch.Far = px => mode == Mode.Play && me != null && cam && MarkAt(px, out _, .12f);
-            aim = Marker("Aim", .30f, out aimMat); landing = Marker("Landing", .22f, out landMat); spot = Marker("Contact spot", .46f, out spotMat); BuildSoft(); target = Marker("Target", 1.3f, out targetMat); foreach (var q in new[] { .45f, .9f }) { var inner = Marker("Ring", q, out var im); im.color = new Color(1, .75f, .2f, .9f); inner.SetParent(target, false); inner.localRotation = Quaternion.identity; inner.gameObject.SetActive(true); } targetMat.color = new Color(1, .45f, .2f, .95f);
+            landing = Marker("Landing", .22f, out landMat); spot = Marker("Contact spot", .46f, out spotMat); BuildSoft(); target = Marker("Target", 1.3f, out targetMat); foreach (var q in new[] { .45f, .9f }) { var inner = Marker("Ring", q, out var im); im.color = new Color(1, .75f, .2f, .9f); inner.SetParent(target, false); inner.localRotation = Quaternion.identity; inner.gameObject.SetActive(true); } targetMat.color = new Color(1, .45f, .2f, .95f);
             trail = ball.gameObject.AddComponent<TrailRenderer>(); trail.time = .20f; trail.startWidth = .06f; trail.endWidth = 0; trail.material = new Material(markerMaterial) { color = new Color(.9f, 1f, .3f, .35f) }; trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             closeUp = new GameObject("Close-up").AddComponent<Camera>(); closeUp.CopyFrom(cam); closeUp.depth = cam.depth + 1; closeUp.farClipPlane = 60; closeUp.fieldOfView = 24; closeUp.rect = new Rect(.0175f, .56f, .19f, .34f); closeUp.enabled = true;   // drawn once at start so its first real use does not stutter
             fill = new GameObject("Portrait light").AddComponent<Light>(); fill.type = LightType.Point; fill.range = 7; fill.color = new Color(1, .95f, .88f); fill.enabled = false;
@@ -77,8 +77,8 @@ namespace Padel
             for (int k = 0; k < 9; k++) { s.ContactOffset[k] = o.ContactOffset[k]; s.ShoulderOffset[k] = o.ShoulderOffset[k]; }
             demo = false; menu.Close(); mode = Mode.Play; hud.ShowPlay(true); Use(s); Hook(s); targetScore = 0; Hints(); sfx.Music(2); Card(); if (lesson < 0) hud.Say(Hud.DrillNames[(int)d], Say(DrillHelp[(int)d]), 3);
         }
-        static readonly float[] Kindness = { .7f, .45f, .2f }, Help = { 1.3f, 1.1f, 1f };
-        static readonly string[] DrillHelp = { "", "Hold {smash}, let go as the ball drops", "Hold {bandeja}, let go in the green", "Wait for the ball to come off the glass, then {bajada}", "Hold {smash} to full power, aim down and out to the side", "Run to the ring, hold {hit}, let go in the green", "Aim at the circle with {aim}, 20 balls" };
+        static readonly float[] Kindness = { .85f, .55f, .4f }, Help = { 1.3f, 1.1f, 1f };
+        static readonly string[] DrillHelp = { "", "Hold {smash}, let go as the ball drops", "Hold {bandeja}, let go in the green", "Wait for the ball to come off the glass, then {bajada}", "Hold {smash} to full power, aim down and out to the side", "Run to the ring, hold {hit}, let go in the green", "Steer your circle onto the target with {aim}" };
         void EndDrill() { Pause(false); lesson = -1; if (saved == null) { ToMenu(); return; } Use(saved); saved = null; sfx.Music(0); hud.Say("Back to the match", "", 1.5f); }
         void Use(MatchSim s) { sim = s; me = s.Players[0]; soft = false; tips = 0; replay.Clear(); hold = 0; star = null; starTime = 0; trail.Clear(); pointAge = 0; swapDue = false; camPos = CamGoal(out camLook); }
 
@@ -218,8 +218,8 @@ namespace Padel
             if (replay.Playing) { if (a.Press || start || touch.Tap) replay.Stop(); return; }
             Vector2 t = Vector2.zero;
             if (k != null)
-            {   // keys: WASD always runs, arrows slide the aim, so a short tap makes a small change. In a browser the arrows do both
-                Vector2 m = Vector2.zero; if (Profile.Web) { } else { if (k.aKey.isPressed) m.x--; if (k.dKey.isPressed) m.x++; if (k.sKey.isPressed) m.y--; if (k.wKey.isPressed) m.y++; } a.Move += m;
+            {   // keys: WASD is the running hand, arrows only slide the aim, so a short tap makes a small change. In a browser the arrows do both
+                if (!Profile.Web) { if (k.aKey.isPressed) left.x--; if (k.dKey.isPressed) left.x++; if (k.sKey.isPressed) left.y--; if (k.wKey.isPressed) left.y++; }
                 if (k.leftArrowKey.isPressed) t.x--; if (k.rightArrowKey.isPressed) t.x++; if (k.downArrowKey.isPressed) t.y--; if (k.upArrowKey.isPressed) t.y++;
             }
             Hands(left, right, t, ref a);
@@ -262,15 +262,14 @@ namespace Padel
             bool live = sim.Phase == Phase.Rally && !demo; var plan = me != null ? me.Plan : default;
             landing.gameObject.SetActive(live && sim.Landing.z * me.Forward < 0); landing.position = new Vector3(sim.Landing.x, .012f, sim.Landing.z);
             spot.gameObject.SetActive(live && plan.Valid && me.Swing == Swing.None);
-            bool aiming = me != null && !demo && (me.Armed || sim.Phase == Phase.Rally && me.Swing != Swing.None && !me.SwingHit || sim.Phase == Phase.PreServe && sim.Server == me && sim.Drill == Drill.None); aiming &= !soft; aim.gameObject.SetActive(aiming);
-            if (aiming) { aim.position = new Vector3(me.AimPoint.x, .016f, me.AimPoint.z); aim.Rotate(0, 0, 70 * dt, Space.Self); float p = me.Charge; aimMat.color = p >= MatchSim.SweetLow && p <= MatchSim.SweetHigh ? new Color(.3f, 1f, .45f, .95f) : new Color(1f, .55f, .2f, .9f); aim.localScale = Vector3.one * (1.5f - .5f * p); } if (plan.Valid) spot.position = new Vector3(plan.Stand.x, .014f, plan.Stand.z);
+            ShowAim(dt); if (plan.Valid) spot.position = new Vector3(plan.Stand.x, .014f, plan.Stand.z);
             ShowSoft(dt); landMat.color = new Color(.92f, 1f, .2f, .8f);
             bool goalOn = sim.Drill == Drill.Targets && !demo && sim.Phase == Phase.Rally; target.gameObject.SetActive(goalOn); if (goalOn) { target.position = new Vector3(sim.Target.x, .02f, sim.Target.z); target.localScale = Vector3.one * (1 + .04f * Mathf.Sin(Time.time * 6)); }
 
             if (titleOn) { closeUp.enabled = false; target.gameObject.SetActive(false); return; } if (mode == Mode.Menu || mode == Mode.Results) { Stage(dt); closeUp.enabled = Time.frameCount < 6; target.gameObject.SetActive(false); return; } if (mode == Mode.Intro) return; cam.fieldOfView = view;
             var goal = CamGoal(out var look); float s = 1 - Mathf.Exp(-3.2f * dt); camPos = Vector3.Lerp(camPos, goal, s); camLook = Vector3.Lerp(camLook, look, s);
             shakeLeft = Mathf.Max(0, shakeLeft - dt); float shake = Profile.Shake ? shakeSize * Mathf.Pow(shakeLeft / .16f, 1.5f) * 2 : 0; cam.transform.position = camPos + new Vector3(Mathf.PerlinNoise(Time.time * 30, 0) - .5f, Mathf.PerlinNoise(0, Time.time * 30) - .5f, 0) * shake; cam.transform.LookAt(camLook);
-            pointAge = sim.Phase == Phase.PointOver ? pointAge + dt : 0; CloseUp(dt); hud.Quiet(false); hud.Render(sim, me);
+            pointAge = sim.Phase == Phase.PointOver ? pointAge + dt : 0; CloseUp(dt); hud.Quiet(false); hud.FarBusy = reticle.On; hud.Render(sim, me);
         }
 
         float pointAge, flash; int pointWon; Renderer ballRender; Light flashLight; Vector3 ballSize;
@@ -279,7 +278,7 @@ namespace Padel
         void ShowReplay(float dt)
         {
             if (!replay.Step(dt, out var f)) { trail.Clear(); camPos = CamGoal(out camLook); return; }
-            hud.Chip(touch.On ? "Replay  (tap to skip)" : padUsed ? "Replay  (A to skip)" : "Replay  (Space to skip)"); aim.gameObject.SetActive(false); dropMark.gameObject.SetActive(false); dropWave.gameObject.SetActive(false); dropPin.gameObject.SetActive(false); landing.gameObject.SetActive(false); spot.gameObject.SetActive(false); closeUp.enabled = false; flashLight.enabled = false; hud.Quiet(true); float slow = dt * replay.Rate;
+            hud.Chip(touch.On ? "Replay  (tap to skip)" : padUsed ? "Replay  (A to skip)" : "Replay  (Space to skip)"); reticle.On = false; landing.gameObject.SetActive(false); spot.gameObject.SetActive(false); closeUp.enabled = false; flashLight.enabled = false; hud.Quiet(true); float slow = dt * replay.Rate;
             for (int i = 0; i < 4; i++) views[i].Render(f.players[i], sim, slow, f.ball, false, 0);
             ball.position = f.ball; trail.emitting = true; var hero = f.players[replay.Hero].Pos; float s = Mathf.Sign(hero.x + .01f), fz = replay.Hero < 2 ? 1 : -1;
             var goal = new Vector3(-s * 3.6f, 1.9f, hero.z * .25f + fz * 1.2f); var at = Vector3.Lerp(hero + Vector3.up * 1.25f, f.ball, .35f);

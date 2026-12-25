@@ -37,11 +37,11 @@ namespace Padel
     /// <summary>The controls of one person during one step, in six bytes. Both computers play with these rounded values, so they stay equal.</summary>
     public struct Move6
     {
-        const int Steer = 1, Reset = 2, Down = 4, Up = 8, Cancel = 16, Sprint = 32, Edges = Reset | Down | Up | Cancel;
+        const int Steer = 1, Reset = 2, Down = 4, Up = 8, Cancel = 16, Sprint = 32, Loose = 64, Edges = Reset | Down | Up | Cancel;
         sbyte mx, my, ax, ay; byte flags, rest;      // rest: 3 bits what the button asks for, 2 bits order for the partner
         static sbyte Q(float v) => (sbyte)Mathf.RoundToInt(Mathf.Clamp(v, -1, 1) * 127);
-        public static Move6 From(PlayerInput i, int order) => new Move6 { mx = Q(i.Move.x), my = Q(i.Move.y), ax = Q(i.Aim.x), ay = Q(i.Aim.y), rest = (byte)((int)i.Ask | (order > 0 ? 1 : order < 0 ? 2 : 0) << 3), flags = (byte)((i.Steer ? Steer : 0) | (i.ResetAim ? Reset : 0) | (i.Press ? Down : 0) | (i.Release ? Up : 0) | (i.Cancel ? Cancel : 0) | (i.Sprint ? Sprint : 0)) };
-        public PlayerInput Input => new PlayerInput { Move = new Vector2(mx, my) / 127f, Aim = new Vector2(ax, ay) / 127f, Steer = (flags & Steer) != 0, ResetAim = (flags & Reset) != 0, Press = (flags & Down) != 0, Release = (flags & Up) != 0, Cancel = (flags & Cancel) != 0, Sprint = (flags & Sprint) != 0, Ask = (Ask)(rest & 7) };
+        public static Move6 From(PlayerInput i, int order) => new Move6 { mx = Q(i.Move.x), my = Q(i.Move.y), ax = Q(i.Aim.x), ay = Q(i.Aim.y), rest = (byte)((int)i.Ask | (order > 0 ? 1 : order < 0 ? 2 : 0) << 3), flags = (byte)((i.Steer ? Steer : 0) | (i.ResetAim ? Reset : 0) | (i.Press ? Down : 0) | (i.Release ? Up : 0) | (i.Cancel ? Cancel : 0) | (i.Sprint ? Sprint : 0) | (i.Loose ? Loose : 0)) };
+        public PlayerInput Input => new PlayerInput { Move = new Vector2(mx, my) / 127f, Aim = new Vector2(ax, ay) / 127f, Steer = (flags & Steer) != 0, ResetAim = (flags & Reset) != 0, Press = (flags & Down) != 0, Release = (flags & Up) != 0, Cancel = (flags & Cancel) != 0, Sprint = (flags & Sprint) != 0, Loose = (flags & Loose) != 0, Ask = (Ask)(rest & 7) };
         public int Order => (rest >> 3 & 3) == 1 ? 1 : (rest >> 3 & 3) == 2 ? -1 : 0;
         public bool Presses => (flags & Edges) != 0 || rest >> 3 != 0;
         /// <summary>What stays true while nothing new is known: the direction, but no presses.</summary>
