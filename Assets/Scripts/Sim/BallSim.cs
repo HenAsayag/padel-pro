@@ -9,13 +9,16 @@ namespace Padel
     public struct BallSim
     {
         public const float Step = 1f / 240f, Gravity = 9.81f, Radius = .033f, HalfW = 5f, HalfL = 10f, Door = 1f, OutsideX = 12.5f;
-        const float FloorBounce = .76f, FloorSlip = .34f, Friction = .35f, GlassBounce = .80f, MeshBounce = .48f, Drag = .0165f, Magnus = .0009f;
+        const float FloorBounce = .76f, FloorSlip = .34f, Friction = .35f, GlassBounce = .80f, MeshBounce = .48f, Drag = .0165f, Magnus = .0009f, WallGrip = Radius * .22f;
 
         public Vector3 Pos, Vel, Spin;          // Spin in rad/s; top spin for a ball flying to +z points to +x
         public bool Outside;
 
         public static float NetHeight(float x) => .88f + .04f * Mathf.Abs(x) / HalfW;
         public static Vector3 TopSpin(Vector3 vel, float rad) { var f = new Vector3(vel.x, 0, vel.z); return f.sqrMagnitude < 1e-6f ? Vector3.zero : Vector3.Cross(Vector3.up, f.normalized) * rad; }
+
+        /// <summary>Top spin together with side spin. side above 0 bends the ball to the right of its way; the axis leans, so that the ball also jumps to that side from the floor.</summary>
+        public static Vector3 Twist(Vector3 vel, float top, float side) { var t = TopSpin(vel, top); if (side == 0) return t; var f = new Vector3(vel.x, 0, vel.z); if (f.sqrMagnitude < 1e-6f) return t; return t + Vector3.up * side - f.normalized * (side * .85f); }
 
         /// <summary>Total height of the enclosure and height of its glass part at a side wall position.</summary>
         static void SideWall(float z, out float top, out float glass)
@@ -57,7 +60,7 @@ namespace Padel
                     if (Pos.y > 4f) { Outside = true; return BallEvent.Outside; }
                     Pos.z = Mathf.Sign(Pos.z) * (HalfL - Radius);
                     bool g = Pos.y < 3f;
-                    Vel.z *= g ? -GlassBounce : -MeshBounce; Spin *= .5f;
+                    Vel.z *= g ? -GlassBounce : -MeshBounce; if (g) Vel.x -= Mathf.Sign(Pos.z) * Spin.y * WallGrip; Spin *= .5f;      // side spin runs along the glass
                     if (!g) MeshKick(ref Vel.x);
                     e = g ? BallEvent.Glass : BallEvent.Mesh;
                 }
@@ -67,7 +70,7 @@ namespace Padel
                     if (Pos.y > top || InDoor(Pos)) { Outside = true; return BallEvent.Outside; }
                     Pos.x = Mathf.Sign(Pos.x) * (HalfW - Radius);
                     bool g = Pos.y < glass;
-                    Vel.x *= g ? -GlassBounce : -MeshBounce; Spin *= .5f;
+                    Vel.x *= g ? -GlassBounce : -MeshBounce; if (g) Vel.z += Mathf.Sign(Pos.x) * Spin.y * WallGrip; Spin *= .5f;
                     if (!g) MeshKick(ref Vel.z);
                     e = g ? BallEvent.Glass : BallEvent.Mesh;
                 }
@@ -108,7 +111,7 @@ namespace Padel
     public static class Ballistics
     {
         /// <summary>Launch velocity that lands on target at roughly the wanted ground speed and clears the net, with the real flight model.</summary>
-        public static Vector3 Solve(Vector3 from, Vector3 target, float speed, float clearance, float spin = 0)
+        public static Vector3 Solve(Vector3 from, Vector3 target, float speed, float clearance, float spin = 0, float side = 0)
         {
             target.y = BallSim.Radius; var aim = target; var flat = new Vector3(target.x - from.x, 0, target.z - from.z); float t = Mathf.Max(.18f, flat.magnitude / speed); Vector3 v = default;
             for (int i = 0; i < 48; i++)
@@ -117,7 +120,7 @@ namespace Padel
                 for (int k = 0; k < 4; k++)
                 {
                     var d = aim - from; v = new Vector3(d.x / t, (d.y + .5f * BallSim.Gravity * t * t) / t, d.z / t);
-                    var land = Flight(from, v, spin, out over); var miss = new Vector3(target.x - land.x, 0, target.z - land.z); if (miss.sqrMagnitude < 1e-4f) break; aim += miss;
+                    var land = Flight(from, v, spin, side, out over); var miss = new Vector3(target.x - land.x, 0, target.z - land.z); if (miss.sqrMagnitude < 1e-4f) break; aim += miss;
                 }
                 if (from.z * target.z >= 0f || over >= clearance) return v;
                 t *= 1.06f;
@@ -126,9 +129,9 @@ namespace Padel
         }
 
         /// <summary>First landing point without walls; over is the height above the net while crossing it.</summary>
-        static Vector3 Flight(Vector3 from, Vector3 v, float spin, out float over)
+        static Vector3 Flight(Vector3 from, Vector3 v, float spin, float side, out float over)
         {
-            var b = new BallSim { Pos = from, Vel = v, Spin = BallSim.TopSpin(v, spin) }; over = 99;
+            var b = new BallSim { Pos = from, Vel = v, Spin = BallSim.Twist(v, spin, side) }; over = 99;
             for (int i = 0; i < 900; i++)
             {
                 var old = b.Pos; b.Fly(); if (old.z * b.Pos.z <= 0 && old.z != b.Pos.z) over = b.Pos.y - BallSim.NetHeight(b.Pos.x);

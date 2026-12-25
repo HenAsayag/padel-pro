@@ -52,6 +52,11 @@ namespace Padel
         /// <summary>Accent hue of each player's original kit.</summary>
         public static readonly float[] KitFrom = new[] { .05f, .943f, .493f, .218f, .414f };
 
+        /// <summary>The three special shots: 0 not there yet, 1 got with points, 2 the technique is learned.</summary>
+        public static int Skill(int k) => I("skill" + k, 0); public static void Skill(int k, int v) => I("skill" + k, 0, Mathf.Clamp(v, 0, 2)); public static readonly int[] SkillPrice = { 15, 25, 40 };
+        /// <summary>Points earned by playing, to be spent on shots.</summary>
+        public static int Points { get => I("points", 0); set => I("points", 0, Mathf.Max(0, value)); }
+
         // records
         public static int Matches { get => I("matches", 0); set => I("matches", 0, value); } public static int Wins { get => I("wins", 0); set => I("wins", 0, value); }
         public static int Titles { get => I("titles", 0); set => I("titles", 0, value); } public static int BestTargets { get => I("targets", 0); set => I("targets", 0, value); }

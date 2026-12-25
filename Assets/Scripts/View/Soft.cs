@@ -36,7 +36,8 @@ namespace Padel
             if (a.Press) { soft = a.Ask == Ask.Drop; if (soft) { softAge = look = 0; late = -1; mark = new Vector2(circle.x * .8f, SoftStart.y); if (touch.Soft && MarkAt(touch.SoftPx, out var q)) mark = q; if (softTips < 3) { softTips++; hud.Chip("Green mark: nobody gets there"); } } }
             else if (soft && (softAge += dt) > .12f && !(Loading && me.Ask == Ask.Drop)) soft = false;
             if (sim.HitTeam != ballFrom) { ballFrom = sim.HitTeam; if (ballFrom != me.Team) { rightA = false; loose = true; } }      // a new ball: the running hand steers again
-            bool loading = a.Press || Loading; var hand = Profile.Web ? left + slide : left; planted = Stands(loading, serving); if (!planted) a.Move += hand; if (right.magnitude > .25f || !Profile.Web && slide != Vector2.zero) rightA = true;
+            bool loading = a.Press || Loading; var hand = Profile.Web ? left + slide : left; pushed = hand.magnitude > .25f || slide != Vector2.zero ? pushed + dt : 0; float soon = dt * Mathf.Lerp(.45f, 1, pushed / .12f);      // a short tap makes a small change, holding on is quick
+            planted = Stands(loading, serving); if (!planted) a.Move += hand; if (right.magnitude > .25f || !Profile.Web && slide != Vector2.zero) rightA = true;
             if (soft)
             {
                 var v = right.magnitude > .15f ? right : Vector2.zero; float own = planted ? 1 : .4f; if (!rightA && !touch.Soft && left.magnitude > .15f) v += left * own; v += Profile.Web ? slide * own : slide; mark += Vector2.ClampMagnitude(v, 1) * dt * 2.3f; if (touch.Soft) mark += touch.Drag / 150f;
@@ -44,22 +45,21 @@ namespace Padel
             }
             if (a.ResetAim) { circle = Vector2.zero; loose = true; a.Loose = true; return; } if (!steered) circle = me.Aim; steered = true;
             if (right.magnitude > .25f) { circle = AimStick.Square(right); loose = false; }
-            else if (slide != Vector2.zero && (!Profile.Web || planted)) { float s = AimStick.Quick * dt; if (slide.x != 0) circle.x = Mathf.MoveTowards(circle.x, slide.x, s); if (slide.y != 0) circle.y = Mathf.MoveTowards(circle.y, slide.y, s); loose = false; }
-            else if (!rightA && hand.magnitude > .25f) { circle = AimStick.Follow(circle, hand, planted, dt); if (planted) loose = false; }
+            else if (slide != Vector2.zero && (!Profile.Web || planted)) { float s = AimStick.Quick * soon; if (slide.x != 0) circle.x = Mathf.MoveTowards(circle.x, slide.x, s); if (slide.y != 0) circle.y = Mathf.MoveTowards(circle.y, slide.y, s); loose = false; }
+            else if (!rightA && hand.magnitude > .25f) { circle = AimStick.Follow(circle, hand, planted, soon); if (planted) loose = false; }
             else if (!loading && !serving && (sim.Phase == Phase.PointOver || sim.Phase == Phase.Rally && sim.HitTeam == me.Team) && circle != Vector2.zero) circle = AimStick.Rest(circle, dt);
             else steered = false;
             if (steered) { a.Aim = circle; a.Steer = true; } a.Loose = loose;
         }
 
-        // ---- the circle of every other shot: always on the far court while the ball is in play
-        float aimSize, aimGlow, aimSpin; bool steered, aimOn; Reticle reticle; static readonly Color Ripe = new Color(.45f, 1f, .60f), Load = new Color(1f, .74f, .36f);
+        // ---- the circle of every other shot: on the far court only while a button is pressed, until the racket meets the ball. The running hand steers it all the time, so it opens in the right place
+        float aimSize, aimSpin, pushed; bool steered, aimOn; Reticle reticle; static readonly Color Ripe = new Color(.45f, 1f, .60f), Load = new Color(1f, .74f, .36f);
         void ShowAim(float dt)
         {
-            bool serve = me != null && sim.Phase == Phase.PreServe && sim.Server == me && sim.Drill == Drill.None, on = Profile.Circle && me != null && !demo && !soft && mode == Mode.Play && (serve || sim.Phase == Phase.Rally || sim.Phase == Phase.Serving && sim.Server == me); if (!on) { aimOn = false; return; }
-            bool mine = serve || Loading || sim.HitTeam != me.Team && me.Plan.Valid; float p = me.Charge, size = .30f + .62f * sim.Spread(me), glow = mine ? 1 : .72f; var at = new Vector3(me.AimPoint.x, .018f, me.AimPoint.z);
-            if (!aimOn) { aimOn = true; aimAt = at; aimSize = size; aimGlow = 0; } float s = 1 - Mathf.Exp(-16 * dt); aimAt = Vector3.Lerp(aimAt, at, s); aimSize = Mathf.Lerp(aimSize, size, s); aimGlow = Mathf.Lerp(aimGlow, glow, 1 - Mathf.Exp(-9 * dt));
-            aimSpin += (me.Preparing ? 1.9f : .7f) * dt; reticle.At = aimAt; reticle.Size = aimSize; reticle.Glow = aimGlow; reticle.Spin = aimSpin; reticle.Whole = false; reticle.Wave = -1; reticle.Pin = mine ? .62f : .50f; reticle.Tone = !me.Armed && !Loading ? Color.white : p >= MatchSim.SweetLow && p <= MatchSim.SweetHigh ? Ripe : Load; reticle.Show();
-            if (mine && !serve && aimTips < 2 && !aimTold) { aimTips++; hud.Chip(Say("The circle follows {move}")); } aimTold = mine && !serve;
+            bool play = me != null && !demo && mode == Mode.Play, serve = play && sim.Phase == Phase.PreServe && sim.Server == me && sim.Drill == Drill.None, on = play && Profile.Circle && !soft && Loading && (serve || sim.Phase == Phase.Rally || sim.Phase == Phase.Serving && sim.Server == me);
+            bool mine = play && sim.Phase == Phase.Rally && sim.HitTeam != me.Team && me.Plan.Valid; if (mine && Profile.Circle && !Loading && aimTips < 2 && !aimTold) { aimTips++; hud.Chip(Say("Hold {hit}: a circle shows where it lands")); } aimTold = mine; if (!on) { aimOn = false; return; }
+            float p = me.Charge, size = .30f + .62f * sim.Spread(me); var at = new Vector3(me.AimPoint.x, .018f, me.AimPoint.z); if (!aimOn) { aimOn = true; aimAt = at; aimSize = size * 1.35f; } float s = 1 - Mathf.Exp(-38 * dt); aimAt = Vector3.Lerp(aimAt, at, s); aimSize = Mathf.Lerp(aimSize, size, 1 - Mathf.Exp(-26 * dt));
+            aimSpin += (me.Preparing ? 2.6f : 1.2f) * dt; reticle.At = aimAt; reticle.Size = aimSize; reticle.Glow = 1; reticle.Spin = aimSpin; reticle.Whole = false; reticle.Wave = -1; reticle.Pin = .62f; reticle.Tone = p >= MatchSim.SweetLow && p <= MatchSim.SweetHigh ? Ripe : Load; reticle.Show();
         }
         bool aimTold;
 
@@ -76,7 +76,7 @@ namespace Padel
             // both opponents far back: the moment for a soft ball
             float near = 99; if (mine) foreach (var o in sim.Players) if (o.Team != me.Team) near = Mathf.Min(near, Mathf.Abs(o.Pos.z)); bool far = mine && !soft && !me.Armed && near > 5.4f && near < 90;
             if (far && !farTold && farTips < 4 && sim.Drill == Drill.None) { farTips++; hud.Chip(touch.On ? "They are far back: touch their court" : padUsed ? "They are far back: soft shot (R1)" : "They are far back: soft shot (F)"); } farTold = far;
-            inviteAge = far && touch.On ? inviteAge + dt : 0; if (inviteAge > .12f) { float side = 0; foreach (var o in sim.Players) if (o.Team != me.Team) side += o.Pos.x; touch.Invite(cam.WorldToScreenPoint(MarkPoint(new Vector2(side * me.Forward > 0 ? -.5f : .5f, -.6f)))); } else touch.Invite(null);
+            inviteAge = far && touch.On && sim.Drill != Drill.None ? inviteAge + dt : 0; if (inviteAge > .12f) { float side = 0; foreach (var o in sim.Players) if (o.Team != me.Team) side += o.Pos.x; touch.Invite(cam.WorldToScreenPoint(MarkPoint(new Vector2(side * me.Forward > 0 ? -.5f : .5f, -.6f)))); } else touch.Invite(null);
             // the feet decide: the ring on the own side grows while the player is away from it
             if (mine) { float d = Flat(me.Pos - me.Plan.Stand); bool there = d < .6f; spotMat.color = there ? new Color(.3f, 1f, .45f, .95f) : new Color(1, 1, 1, .85f); spot.localScale = Vector3.one * (there ? 1 : 1.15f + .18f * Mathf.Sin(Time.time * 11)); bool run = d > 1.3f && sim.Drill == Drill.None; if (run && !runTold && runTips < 3) { runTips++; hud.Chip("Run to the ring"); } runTold = run; }
         }

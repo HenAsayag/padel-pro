@@ -62,10 +62,12 @@ namespace Padel
     /// <summary>One line of a menu: a button, a value that steps left and right, or both.</summary>
     public class Row
     {
-        public Func<string> Name, Value; public Action<int> Step; public Action Go; public string Help = ""; public bool Strong; public Func<float> Fill; public Action Focus; public Func<bool> On; public string[] Tabs; public Func<int> Tab; public Func<Texture> Picture; public Part Part; public Func<Vector3> Follow; public Rect Place;
+        public Func<string> Name, Value; public Action<int> Step; public Action Go; public string Help = ""; public bool Strong; public Func<float> Fill; public Action Focus; public Func<bool> On; public string[] Tabs; public Func<int> Tab; public Func<Texture> Picture; public Part Part; public Func<Vector3> Follow; public Rect Place; public float Rank = -1;
         public Row(string n, Action go, string help = "", bool strong = false) { Name = () => n; Go = go; Help = help; Strong = strong; }
         /// <summary>A choice between pages of rows, shown as a strip of tabs.</summary>
         public static Row Strip(string[] names, Func<int> at, Action<int> step) => new Row("Section", () => names[at()], step) { Tabs = names, Tab = at };
+        /// <summary>Moves an entry of the upper line to another place there without changing its number in the list.</summary>
+        public Row After(float rank) { Rank = rank; return this; }
         /// <summary>Gives the row its part on the lobby. follow: a point on the screen that the row stays above.</summary>
         public Row As(Part part, Func<Texture> picture = null, Func<Vector3> follow = null) { Part = part; Picture = picture; Follow = follow; return this; }
         public Row(string n, Func<string> v, Action<int> step, string help = "", Func<float> fill = null) { Name = () => n; Value = v; Step = step; Help = help; Fill = fill; }
@@ -184,7 +186,8 @@ namespace Padel
         /// With options in the list: a panel over the lower part of the lobby where one of them is chosen.</summary>
         void Lobby(IList<Row> rows)
         {
-            float W = SheetWidth, H = shape.y; int options = 0, tabs = 0, chip = 0, option = 0; float print = 0, lead = 0; foreach (var r in rows) { if (r.Part == Part.Option) options++; if (r.Part == Part.Nav) { tabs++; title.fontSize = 29; title.font = Ui.Bold; title.text = r.Name(); print += title.preferredWidth; if (r.Strong) lead = title.preferredWidth; } } Ui.Put(title, Title); int navSize = Mathf.Clamp((int)(29 * (SheetWidth - 262 - 16 * tabs) / Mathf.Max(1, print)), 20, 29); print *= navSize / 29f; lead *= navSize / 29f;
+            float W = SheetWidth, H = shape.y; int options = 0, tabs = 0, chip = 0, option = 0; float print = 0, lead = 0; foreach (var r in rows) { if (r.Part == Part.Option) options++; if (r.Part == Part.Nav) { tabs++; title.fontSize = 29; title.font = Ui.Bold; title.text = r.Name(); print += title.preferredWidth; if (r.Strong) lead = title.preferredWidth; } } int navSize = Mathf.Clamp((int)(29 * (SheetWidth - 262 - 16 * tabs) / Mathf.Max(1, print)), 20, 29); print *= navSize / 29f; lead *= navSize / 29f;
+            var line = new List<int>(); for (int k = 0; k < rows.Count; k++) if (rows[k].Part == Part.Nav && !rows[k].Strong) line.Add(k); float Rank(int k) => rows[k].Rank >= 0 ? rows[k].Rank : k; line.Sort((a, b) => Rank(a).CompareTo(Rank(b))); var spot = new Dictionary<int, float>(); title.fontSize = navSize; float way = 0; foreach (int k in line) { title.text = rows[k].Name(); spot[k] = way; way += title.preferredWidth; } Ui.Put(title, Title);
             float panel = H * .40f, gap = 18, playW = Mathf.Clamp(W * .29f, 340, 560), chipW = W - playW - 5 * 16, x = 0; float[] share = { .15f, .235f, .19f, .175f, .25f };
             title.fontSize = options > 0 ? 44 : 42; title.rectTransform.anchoredPosition = new Vector2(0, options > 0 ? -panel - 14 : -10); sub.fontSize = 22; sub.rectTransform.anchoredPosition = new Vector2(2, -65);
             if (options > 0) { var p = Ui.Box(sheet, "Panel", new Vector2(0, 1), new Vector2(-padL - 200, -panel), new Vector2(shape.x + 400, H - panel + 80), new Color(Ui.Panel.r, Ui.Panel.g, Ui.Panel.b, 1)); p.pixelsPerUnitMultiplier = .6f; p.raycastTarget = true; }
@@ -198,7 +201,7 @@ namespace Padel
                 if (at == Part.Play || at == Part.Done) { it.name = Ui.Label(it.rt, r.Name(), at == Part.Play ? 70 : 34, Ui.Ink, TextAnchor.MiddleCenter, mid, Vector2.zero, q.size, true); }
                 else if (at == Part.Nav)
                 {
-                    it.name = Ui.Label(it.rt, r.Name(), navSize, Color.white, TextAnchor.MiddleCenter, mid, Vector2.zero, new Vector2(100, 60), true, true); float w = it.name.preferredWidth + air; q = new Rect(r.Strong ? begin : nav, 4, w, 84); if (!r.Strong) nav += w; it.rt.sizeDelta = q.size; it.name.rectTransform.sizeDelta = q.size;
+                    it.name = Ui.Label(it.rt, r.Name(), navSize, Color.white, TextAnchor.MiddleCenter, mid, Vector2.zero, new Vector2(100, 60), true, true); float w = it.name.preferredWidth + air; q = new Rect(r.Strong ? begin : nav + spot[k] + air * line.IndexOf(k), 4, w, 84); it.rt.sizeDelta = q.size; it.name.rectTransform.sizeDelta = q.size;
                 }
                 else if (at == Part.Chip)
                 {

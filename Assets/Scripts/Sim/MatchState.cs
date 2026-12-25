@@ -43,7 +43,7 @@ namespace Padel
             Flags(w, ref wasOut, ref attack[0], ref attack[1], ref fly, ref no, ref no, ref no, ref no); w.Short(ref flight); w.Small(ref hitTeam, 2); w.Byte(ref bounces);
             int g = guard + 1; w.Small(ref g, 5); guard = g - 1; for (int i = 0; i < 2; i++) { int o = order[i] + 1; w.Small(ref o, 3); order[i] = o - 1; w.Float(ref fed[i]); w.Flat(ref lastTarget[i]); var h = habits[i]; w.Float(ref h.side); w.Float(ref h.depth); w.Float(ref h.swap); w.Float(ref h.weight); int l = h.last + 1; w.Small(ref l, 3); h.last = l - 1; }
             int sv = Server.Index, lh = LastHitter == null ? 4 : LastHitter.Index; w.Small(ref sv, 4); w.Small(ref lh, 5); Server = Players[sv]; LastHitter = lh == 4 ? null : Players[lh];
-            int lp = LastPointTeam + 1, lr = (int)LastReason, ls = (int)LastShot, lm = (int)LastMiss, mb = MissBy; w.Small(ref lp, 3); w.Small(ref lr, 9); w.Small(ref ls, 11); w.Small(ref lm, 6); w.Small(ref mb, 4); LastPointTeam = lp - 1; LastReason = (PointReason)lr; LastShot = (Shot)ls; LastMiss = (Miss)lm; MissBy = mb;
+            int lp = LastPointTeam + 1, lr = (int)LastReason, ls = (int)LastShot, lm = (int)LastMiss, mb = MissBy; w.Small(ref lp, 3); w.Small(ref lr, 9); w.Small(ref ls, 13); w.Small(ref lm, 6); w.Small(ref mb, 4); LastPointTeam = lp - 1; LastReason = (PointReason)lr; LastShot = (Shot)ls; LastMiss = (Miss)lm; MissBy = mb;
             int a = PointsDone, b = Faults, c = Lets, d = Misses, e = RallyHits, f = LongestRally, s = Saves; w.Short(ref a); w.Short(ref b); w.Short(ref c); w.Short(ref d); w.Short(ref e); w.Short(ref f); w.Short(ref s); PointsDone = a; Faults = b; Lets = c; Misses = d; RallyHits = e; LongestRally = f; Saves = s;
             float k1 = LastKmh, k2 = FastestKmh, k3 = LongestReach; w.Float(ref k1); w.Float(ref k2); w.Float(ref k3); LastKmh = k1; FastestKmh = k2; LongestReach = k3; Pair(w, Winners); Pair(w, Errors); Pair(w, AtNet); Score.Sync(w);
             foreach (var p in Players) Sync(w, p);
@@ -55,10 +55,10 @@ namespace Padel
         {
             bool side = p.Side > 0, valid = p.Plan.Valid, no = false; Flags(w, ref p.Human, ref p.AutoMove, ref p.SwingHit, ref p.Running, ref p.Preparing, ref p.chance, ref p.asked, ref p.wrong); Flags(w, ref p.yours, ref p.Sprinting, ref no, ref side, ref valid, ref p.Plan.Reachable, ref p.Plan.Glass, ref p.Plan.Out); p.Side = side ? 1 : -1;
             w.Flat(ref p.Pos); w.Flat(ref p.Velocity); w.Float(ref p.Yaw); w.Float(ref p.turn); w.Float(ref p.SwingTime); w.Float(ref p.rate); w.Float(ref p.wait); w.Float(ref p.Prep);
-            int sw = (int)p.Swing, ps = (int)p.PrepSwing, st = (int)p.shot, ask = (int)p.Ask; w.Small(ref sw, 9); w.Small(ref ps, 9); w.Small(ref st, 11); w.Small(ref ask, 8); p.Swing = (Swing)sw; p.PrepSwing = (Swing)ps; p.shot = (Shot)st; p.Ask = (Ask)ask;
+            int sw = (int)p.Swing, ps = (int)p.PrepSwing, st = (int)p.shot, ask = (int)p.Ask; w.Small(ref sw, 10); w.Small(ref ps, 10); w.Small(ref st, 13); w.Small(ref ask, 11); int back = (p.Turned ? 1 : 0) | (valid && p.Plan.Turned ? 2 : 0); w.Small(ref back, 4); p.Turned = (back & 1) != 0; p.Swing = (Swing)sw; p.PrepSwing = (Swing)ps; p.shot = (Shot)st; p.Ask = (Ask)ask;
             if (p.Human) { w.Float(ref p.Charge); w.Float(ref p.Over); w.Float(ref p.Pending); w.Float(ref p.Power); w.Vec(ref p.Aim); w.Flat(ref p.AimPoint); w.Float(ref p.Breath); }
             if (!valid) { if (w.Reading) p.Plan = default; return; }
-            p.Plan.Valid = true; int q = (int)p.Plan.Swing; w.Small(ref q, 9); p.Plan.Swing = (Swing)q; w.Float(ref p.Plan.Time); w.Vec(ref p.Plan.Ball); w.Flat(ref p.Plan.Stand); w.Float(ref p.Plan.Cost); w.Short(ref p.Plan.Flight);
+            p.Plan.Valid = true; p.Plan.Turned = (back & 2) != 0; int q = (int)p.Plan.Swing; w.Small(ref q, 10); p.Plan.Swing = (Swing)q; w.Float(ref p.Plan.Time); w.Vec(ref p.Plan.Ball); w.Flat(ref p.Plan.Stand); w.Float(ref p.Plan.Cost); w.Short(ref p.Plan.Flight);
         }
 
         // ------------------------------------------------------------------ the same match from the other side of the net
@@ -68,7 +68,7 @@ namespace Padel
             Vector3 T(Vector3 v) => turn ? new Vector3(-v.x, v.y, -v.z) : v; int Here(Athlete a) => System.Array.IndexOf(map, a.Index); int Team(int t) => turn ? 1 - t : t; float s = turn ? -1 : 1;
             for (int i = 0; i < 4; i++)
             {
-                Athlete a = o.Players[map[i]], b = Players[i]; b.Human = a.Human; b.AutoMove = a.AutoMove; b.Pos = T(a.Pos); b.ViewPos = T(a.ViewPos); b.Velocity = T(a.Velocity); b.Yaw = a.Yaw + (turn ? 180 : 0); b.ViewYaw = a.ViewYaw + (turn ? 180 : 0); b.Side = a.Side * s; b.Swing = a.Swing; b.SwingTime = a.SwingTime; b.SwingHit = a.SwingHit; b.Running = a.Running; b.turn = a.turn; b.rate = a.rate;
+                Athlete a = o.Players[map[i]], b = Players[i]; b.Human = a.Human; b.AutoMove = a.AutoMove; b.Pos = T(a.Pos); b.ViewPos = T(a.ViewPos); b.Velocity = T(a.Velocity); b.Yaw = a.Yaw + (turn ? 180 : 0); b.ViewYaw = a.ViewYaw + (turn ? 180 : 0); b.Side = a.Side * s; b.Swing = a.Swing; b.SwingTime = a.SwingTime; b.SwingHit = a.SwingHit; b.Running = a.Running; b.Turned = a.Turned; b.turn = a.turn; b.rate = a.rate;
                 b.Plan = a.Plan; b.Plan.Ball = T(a.Plan.Ball); b.Plan.Stand = T(a.Plan.Stand); b.Preparing = a.Preparing; b.Charge = a.Charge; b.Over = a.Over; b.Ask = a.Ask; b.Pending = a.Pending; b.Power = a.Power; b.Aim = a.Aim; b.Prep = a.Prep; b.PrepSwing = a.PrepSwing; b.AimPoint = T(a.AimPoint); b.Breath = a.Breath; b.Sprinting = a.Sprinting; b.shot = a.shot;
             }
             Phase = o.Phase; phaseTime = o.phaseTime; Time = o.Time; tick = o.tick; Ball = o.Ball; Ball.Pos = T(Ball.Pos); Ball.Vel = T(Ball.Vel); Ball.Spin = T(Ball.Spin); BallView = T(o.BallView); BallHeld = o.BallHeld; Server = Players[Here(o.Server)]; serveSide = o.serveSide * s; SecondServe = o.SecondServe; flight = o.flight; hitTeam = Team(o.hitTeam);

@@ -251,8 +251,9 @@ namespace Padel
 
             // ---- stroke or gesture on top
             C top = C.Count; float fade = .12f;
-            if (a.Swing != Swing.None) { top = (C)Clip(a.Swing); time[(int)top] = a.SwingTime; fade = .09f; gesture = Gesture.None; }
-            else if (a.Prep > .02f)
+            TweenStep(a, dt); if (a.Swing == Swing.Tween) gesture = Gesture.None;
+            else if (a.Swing != Swing.None) { top = (C)Clip(a.Swing); time[(int)top] = a.SwingTime; fade = .09f; gesture = Gesture.None; }
+            else if (a.Prep > .02f && a.PrepSwing != Swing.Tween)
             {   // racket back while loading; the stroke then continues from this very pose
                 top = (C)Clip(a.PrepSwing == Swing.None ? Swing.Forehand : a.PrepSwing); time[(int)top] = MatchSim.ContactTime[(int)top - (int)C.Forehand + 1] * MatchSim.FromPrep * a.Prep; fade = .14f; gesture = Gesture.None;
             }
@@ -278,23 +279,23 @@ namespace Padel
                 }
                 Carry(dt, cut, a.Swing != Swing.None ? 19 : top != C.Count ? 14 : 10);
                 // running sideways or back the chest stays open to the ball; breathing is heavier after a long run
-                var to = lookAt - a.ViewPos; float open = top == C.Count && a.Running && !relaxed ? Mathf.Clamp(Mathf.DeltaAngle(a.ViewYaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg) * .38f, -32, 32) * moving : 0; twist = Mathf.Lerp(twist, open, 1 - Mathf.Exp(-9 * dt));
+                var to = lookAt - a.ViewPos; float open = top == C.Count && a.Running && !relaxed && tween <= 0 ? Mathf.Clamp(Mathf.DeltaAngle(a.ViewYaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg) * .38f, -32, 32) * moving : 0; twist = Mathf.Lerp(twist, open, 1 - Mathf.Exp(-9 * dt));
                 tired = Mathf.Clamp01(tired + dt * (speed > 3 ? .16f : -.07f)); breath += dt * Mathf.Lerp(1.7f, 3.9f, tired); float air = Mathf.Sin(breath) * Mathf.Lerp(.5f, 1.5f, tired) * (1 - moving);
                 spine.rotation = Quaternion.AngleAxis(twist, Vector3.up) * Quaternion.AngleAxis(-air, transform.right) * spine.rotation;
             }
 
-            Jump(a, dt); float w = 0; bool stroke = a.Swing != Swing.None && a.Swing != Swing.Serve; float gap = stroke ? a.SwingTime - MatchSim.ContactTime[(int)a.Swing] : 9;
+            Jump(a, dt); float w = 0; bool stroke = a.Swing != Swing.None && a.Swing != Swing.Serve && a.Swing != Swing.Tween; float gap = stroke ? a.SwingTime - MatchSim.ContactTime[(int)a.Swing] : 9;
             if (stroke && a.Plan.Valid) { lastBall = a.Plan.Ball; armedReach = true; }
             if (armedReach && gap <= .001f) shift = Vector3.ClampMagnitude(lastBall - (transform.TransformPoint(headAt) + Vector3.up * (air - crouch - spring)), .55f);
             if (!stroke) armedReach = false; if (armedReach) w = Mathf.SmoothStep(1, 0, gap < 0 ? -gap / .26f : gap / .34f);
             reach = Mathf.MoveTowards(reach, w, dt * 14);
             // low balls: bend the knees; planted shoes keep their place on the turf while the hips turn
-            float low = reach > 0 && stroke ? Mathf.Clamp(upper.position.y - (lastBall.y + .55f), 0, MatchSim.KneeBend) * reach : 0; crouch = Mathf.Lerp(crouch, low + (a.Prep > 0 ? .05f * a.Prep : 0) + (relaxed || a.Swing != Swing.None ? 0 : .045f) + .07f * Mathf.Clamp01((acc.magnitude - 9) / 14), 1 - Mathf.Exp(-14 * dt)); 
+            float low = reach > 0 && stroke ? Mathf.Clamp(upper.position.y - (lastBall.y + .55f), 0, MatchSim.KneeBend) * reach : 0; crouch = Mathf.Lerp(crouch, low + (a.Prep > 0 ? .05f * a.Prep : 0) + (relaxed || a.Swing != Swing.None ? 0 : .045f) + .07f * Mathf.Clamp01((acc.magnitude - 9) / 14) + .13f * tween, 1 - Mathf.Exp(-14 * dt)); 
             // waiting for the ball nobody stands still: the weight goes from foot to foot, a little quicker when the ball comes back
             alert = Mathf.MoveTowards(alert, sim.Phase == Phase.Rally && a.Swing == Swing.None && speed < .5f ? 1 : 0, dt * 2.5f); beat += dt * (sim.HitTeam != a.Team ? 7.2f : 5.4f); float ready = Mathf.SmoothStep(0, 1, alert); sway = Mathf.Sin(beat) * .026f * ready; bob = (.5f - .5f * Mathf.Cos(beat * 2)) * .018f * ready;
             legsFree = top == C.Count ? 1 : legKeep; Feet(dt, speed);
             // bring the racket head to the ball around the contact moment
-            if (reach > .01f) Reach(shift * reach);
+            if (reach > .01f) Reach(shift * reach); TweenBody();
 
             React(dt, a.Swing == Swing.None && a.Prep <= .02f && sim.Phase != Phase.Rally);
             bool down = react == Gesture.Strings || react == Gesture.Hips; LookAt(react == Gesture.Strings ? Racket.position : react == Gesture.Hips ? a.ViewPos + transform.forward * 1.6f : lookAt, down ? .7f : relaxed ? .6f : .9f, dt);
@@ -340,7 +341,7 @@ namespace Padel
         void Feet(float dt, float speed)
         {
             float ground = transform.position.y; bool standing = speed < .8f; Vector3 a0 = legs[2].position, a1 = legs[6].position, t0 = legs[3].position, t1 = legs[7].position; Quaternion r0 = legs[2].rotation, r1 = legs[6].rotation;
-            var origin = transform.position; var flat = Quaternion.Euler(0, viewYaw, 0) * Quaternion.Inverse(transform.rotation); Vector3 Flat(Vector3 q) => origin + flat * (q - origin); a0 = Flat(a0); a1 = Flat(a1); t0 = Flat(t0); t1 = Flat(t1); r0 = flat * r0; r1 = flat * r1; bool leaning = Quaternion.Angle(flat, Quaternion.identity) > .05f; RawToe[0] = t0; RawToe[1] = t1;
+            var origin = transform.position; var flat = Quaternion.Euler(0, viewYaw, 0) * Quaternion.Inverse(transform.rotation); Vector3 Flat(Vector3 q) => origin + flat * (q - origin); a0 = Flat(a0); a1 = Flat(a1); t0 = Flat(t0); t1 = Flat(t1); r0 = flat * r0; r1 = flat * r1; if (tween > 0) { var apart = Quaternion.Euler(0, viewYaw, 0) * Vector3.right * TweenStance; a0 -= apart; t0 -= apart; a1 += apart; t1 += apart; } bool leaning = Quaternion.Angle(flat, Quaternion.identity) > .05f; RawToe[0] = t0; RawToe[1] = t1;
             bool go = walking ? speed > .32f && legsFree > .35f : speed > .6f && legsFree > .5f; if (go) { Stride(dt, speed, a0, a1, t0, t1, r0, r1); lastRoot = origin; return; }
             if (walking) StopStride(r0, r1); sink = Mathf.Lerp(sink, 0, 1 - Mathf.Exp(-12 * dt)); hips.position += Vector3.down * (crouch + sink + spring + bob - air) + transform.right * sway;
             for (int i = 0; i < 2; i++)

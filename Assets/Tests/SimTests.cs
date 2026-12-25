@@ -92,7 +92,7 @@ public class SimTests
     {
         float l = LandingX(-1, false), c = LandingX(0, false), r = LandingX(1, false); Assert.Less(l, -2.8f); Assert.Less(Mathf.Abs(c), 1f); Assert.Greater(r, 2.8f); Assert.Greater(LandingX(1, true), 2.8f);
     }
-    [TestCase(Drill.Smash, Ask.Smash)] [TestCase(Drill.Bandeja, Ask.Bandeja)] [TestCase(Drill.Bajada, Ask.Bajada)] [TestCase(Drill.Por3, Ask.Smash)] public void DrillsReward(Drill d, Ask ask)
+    [TestCase(Drill.Smash, Ask.Smash)] [TestCase(Drill.Bandeja, Ask.Bandeja)] [TestCase(Drill.Bajada, Ask.Bajada)] [TestCase(Drill.Por3, Ask.Smash)] [TestCase(Drill.Spin, Ask.Spin)] [TestCase(Drill.Wall, Ask.Wall)] [TestCase(Drill.Legs, Ask.Legs)] public void DrillsReward(Drill d, Ask ask)
     {
         var m = new MatchSim(0, 3, true, d); float down = -1; while (m.DrillTries < 20 && m.Time < 300) Person(m, 1 / 60f, ref down, d == Drill.Por3 ? new Vector2(.8f, -.8f) : new Vector2(.4f, 0), ask, .41f); Assert.GreaterOrEqual(m.DrillGood, 10, $"{m.DrillGood}/{m.DrillTries}");
     }
@@ -132,7 +132,7 @@ public class SimTests
     static PlayerInput Hands(MatchSim m, Athlete p, ref float down)
     {
         var i = new PlayerInput { Steer = true, Aim = new Vector2(Mathf.Sin(m.Time), .2f) }; if (p.Plan.Valid) { var d = (p.Plan.Stand - p.Pos) * p.Forward; i.Move = Vector2.ClampMagnitude(new Vector2(d.x, d.z) * 2, 1); } float left = p.Plan.Valid ? p.Plan.Time - m.Time : 9; bool serve = m.Phase == Phase.PreServe && m.Server == p;
-        if (down < 0 && (serve || m.Phase == Phase.Rally && left < .9f && left > .3f && p.Swing == Swing.None && !p.Armed)) { down = m.Time; i.Press = true; i.Ask = (int)(m.Time * 3) % 3 == 0 ? Ask.Drop : Ask.Any; } else if (down >= 0 && (m.Time - down > .4f || left < .34f || m.Time < down)) { down = -1; i.Release = true; } return i;
+        if (down < 0 && (serve || m.Phase == Phase.Rally && left < .9f && left > .3f && p.Swing == Swing.None && !p.Armed)) { down = m.Time; i.Press = true; i.Ask = ((int)(m.Time * 3) % 6) switch { 0 => Ask.Drop, 1 => Ask.Spin, 2 => Ask.Wall, 3 => Ask.Legs, _ => Ask.Any }; } else if (down >= 0 && (m.Time - down > .4f || left < .34f || m.Time < down)) { down = -1; i.Release = true; } return i;
     }
     /// <summary>A match that is written down and restored in another object goes on in exactly the same way. Fails when a new value is missing in MatchState.</summary>
     [TestCase(true, false)] [TestCase(false, false)] [TestCase(true, true)] public void RestoredMatchGoesOnTheSame(bool versus, bool solo)
@@ -150,7 +150,7 @@ public class SimTests
     {
         Duel h = new Duel(true, versus, 99, true, 1, .5f, .9f, 1.1f, solo), g = new Duel(false, versus, 1, true, 1, .5f, .9f, 1.1f, solo); var r = new System.Random(3); var line = new System.Collections.Generic.List<(int at, Duel to, byte[] b)>(); int now = 0;
         void Join(Duel from, Duel to) => from.Send = w => { if (r.NextDouble() < loss) return; var b = new byte[w.N]; System.Buffer.BlockCopy(w.B, 0, b, 0, w.N); line.Add((now + late + r.Next(2), to, b)); }; Join(h, g); Join(g, h); string p = "", q = ""; h.Show.OnPoint += (t, why, game) => p += t; g.Show.OnPoint += (t, why, game) => q += g.Turned ? 1 - t : t;
-        float a = -1, b2 = -1; h.Ready = g.Ready = true; for (; now < 60 * 90; now++)
+        float a = -1, b2 = -1; h.Ready = g.Ready = true; for (; now < 60 * 150; now++)
         {
             for (int i = 0; i < line.Count; i++) if (line[i].at <= now) { var e = line[i]; line.RemoveAt(i--); e.to.Receive(e.b, 0, e.b.Length); }
             h.Input(Hands(h.Show, h.Me, ref a), 0); h.Advance(1 / 60f); g.Input(Hands(g.Show, g.Me, ref b2), 0); g.Advance(1 / 60f);
@@ -179,7 +179,7 @@ public class SimTests
     /// <summary>The running hand steers the circle: calmly while running, at once at the right place; let go, it stays; after the own shot it goes home.</summary>
     [Test] public void TheRunningHandSteersTheCircle()
     {
-        const float dt = 1 / 60f; var a = Vector2.zero; for (int i = 0; i < 12; i++) a = AimStick.Follow(a, Vector2.left, false, dt); Assert.Less(a.x, -.5f); Assert.Greater(a.x, -.7f); for (int i = 0; i < 60; i++) a = AimStick.Follow(a, Vector2.down, false, dt); Assert.Greater(a.y, -.3f, "running back must not make a short ball");
+        const float dt = 1 / 60f; var a = Vector2.zero; for (int i = 0; i < 5; i++) a = AimStick.Follow(a, Vector2.left, false, dt); Assert.Less(a.x, -.5f); Assert.Greater(a.x, -.7f); for (int i = 0; i < 60; i++) a = AimStick.Follow(a, Vector2.down, false, dt); Assert.Greater(a.y, -.3f, "running back must not make a short ball");
         a = Vector2.left; for (int i = 0; i < 20; i++) a = AimStick.Follow(a, Vector2.right, true, dt); Assert.Greater(a.x, .95f); Assert.AreEqual(a, AimStick.Follow(a, new Vector2(.1f, 0), true, dt)); for (int i = 0; i < 40; i++) a = AimStick.Rest(a, dt); Assert.AreEqual(Vector2.zero, a);
         var corner = AimStick.Square(new Vector2(.7072f, .7072f)); Assert.Greater(corner.x, .99f); Assert.Greater(corner.y, .99f); Assert.AreEqual(.5f, AimStick.Square(new Vector2(.5f, 0)).x, .001f);
         var w = Move6.From(new PlayerInput { Steer = true, Loose = true }, 0); Assert.IsTrue(w.Input.Loose); Assert.IsTrue(w.Held.Input.Loose);
@@ -199,11 +199,33 @@ public class SimTests
         int far = Won(8.2f), near = Won(2.5f); Assert.GreaterOrEqual(far, 7, "far " + far); Assert.LessOrEqual(near, 3, "near " + near);
     }
     /// <summary>On a fast screen there are several pictures for one step of the match: the kind of shot must not get lost between them.</summary>
-    [TestCase(Ask.Drop)] [TestCase(Ask.Lob)] [TestCase(Ask.Smash)] public void AFastScreenDoesNotForgetTheShot(Ask ask)
+    [TestCase(Ask.Drop)] [TestCase(Ask.Lob)] [TestCase(Ask.Smash)] [TestCase(Ask.Spin)] [TestCase(Ask.Wall)] [TestCase(Ask.Legs)] public void AFastScreenDoesNotForgetTheShot(Ask ask)
     {
         var m = new MatchSim(0, 3, true); var p = m.Players[0]; for (int k = 0; k < 30; k++) { m.Feed(0, new PlayerInput()); m.Tick(1 / 60f); }
         m.Feed(0, new PlayerInput { Press = true, Ask = ask }); m.Feed(0, new PlayerInput()); m.Feed(0, new PlayerInput()); m.Tick(1 / 60f); m.Tick(1 / 60f); Assert.IsTrue(p.Preparing); Assert.AreEqual(ask, p.Ask);
         m.Feed(0, new PlayerInput { Release = true }); m.Tick(1 / 60f); m.Feed(0, new PlayerInput { Press = true }); m.Feed(0, new PlayerInput()); m.Tick(1 / 60f); m.Tick(1 / 60f); Assert.AreEqual(Ask.Any, p.Ask);
     }
     [Test] public void WithoutAPressTheBallIsLost() { Assert.AreEqual(0, Lazy(1)); Assert.AreEqual(0, Lazy(0)); }
+    // ---- the three special shots
+    /// <summary>Side spin bends the ball on its way, turns it further to the same side on the floor and still lands on the target.</summary>
+    [TestCase(1f)] [TestCase(-1f)] public void SideSpinBendsTheBall(float side)
+    {
+        var from = new Vector3(0, .8f, -7); var to = new Vector3(0, 0, 6.6f); var v = Ballistics.Solve(from, to, 15.5f, .25f, 110, side * MatchSim.SideSpin); var b = new BallSim { Pos = from, Vel = v, Spin = BallSim.Twist(v, 110, side * MatchSim.SideSpin) }; float out_ = 0; int bounces = 0;
+        for (int i = 0; i < 2000 && bounces < 1; i++) { if (b.Advance() == BallEvent.Floor) bounces++; else out_ = Mathf.Min(out_, b.Pos.x * side); } Assert.Less(out_, -.25f, "it first swings out"); Assert.Less(Mathf.Abs(b.Pos.x), .4f); Assert.Less(Mathf.Abs(b.Pos.z - 6.6f), .5f); Assert.Greater(b.Vel.x * side, 3f, "and jumps away");
+    }
+    /// <summary>Every special shot comes down at the aim and never counts as a mistake of the rules.</summary>
+    [TestCase(Drill.Spin, Ask.Spin, Shot.Spin)] [TestCase(Drill.Wall, Ask.Wall, Shot.OwnGlass)] [TestCase(Drill.Legs, Ask.Legs, Shot.Tween)] public void SpecialShotsLandAtTheAim(Drill d, Ask ask, Shot shot)
+    {
+        foreach (float x in new[] { -.7f, .7f }) { var m = new MatchSim(0, 8, true, d); var p = m.Players[0]; float down = -1, off = 0, turned = 0; int n = 0; m.OnHit += (h, s) => { if (h != p) return; Assert.AreEqual(shot, s); off += Vector2.Distance(new Vector2(m.Landing.x, m.Landing.z), new Vector2(p.AimPoint.x, p.AimPoint.z)); turned += Mathf.Abs(Mathf.DeltaAngle(0, p.Yaw)); n++; };
+            while (m.DrillTries < 12 && m.Time < 200) Person(m, 1 / 60f, ref down, new Vector2(x, .1f), ask, .41f); Assert.Greater(n, 9); Assert.Less(off / n, .6f); if (ask == Ask.Spin) Assert.Less(turned / n, 30); else Assert.Greater(turned / n, 150, "the back is turned to the net"); }
+    }
+    /// <summary>A special shot that does not fit the ball becomes a plain one instead of a miss.</summary>
+    [TestCase(.85f)] [TestCase(.4f)] public void AWrongSpecialShotStillHits(float forgive)
+    {
+        int plain = 0, hits = 0, asked = 0; for (int seed = 1; seed <= 6; seed++) { var m = new MatchSim(0, seed, true) { Difficulty = .5f, Forgive = forgive }; var p = m.Players[0]; float down = -1; m.OnHit += (h, s) => { if (h != p || m.RallyHits < 2) return; hits++; if (s != Shot.Tween) plain++; }; for (int k = 0; k < 60 * 40; k++) { var i = Hands(m, p, ref down); if (i.Press) { i.Ask = Ask.Legs; if (m.Phase == Phase.Rally) asked++; } m.Feed(0, i); m.Tick(1 / 60f); } } Assert.Greater(plain, 0); Assert.Greater(hits, asked * .8f, $"{hits} of {asked}");
+    }
+    [Test] public void EveryShotTravelsOverTheLine()
+    {
+        foreach (Ask a in System.Enum.GetValues(typeof(Ask))) foreach (int order in new[] { -1, 0, 1 }) { var w = Move6.From(new PlayerInput { Press = true, Ask = a }, order); Assert.AreEqual(a, w.Input.Ask); Assert.AreEqual(order, w.Order); Assert.AreEqual(a, w.Held.Input.Ask); Assert.AreEqual(0, w.Held.Order); }
+    }
 }

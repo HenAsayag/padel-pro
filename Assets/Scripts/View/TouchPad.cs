@@ -7,15 +7,18 @@ namespace Padel
 {
     /// <summary>On-screen controls: a floating stick on the left and three shot buttons on the right.
     /// A button loads while it is held; sliding the same thumb aims, or the left stick does. A cancelled touch drops the shot.
+    /// A learned special shot lives on the same three buttons: a short tap and then the usual hold (hit: spin, lob: over the own glass, smash: between the legs).
     /// The free court itself is the button of the soft shot: a finger on it opens the mark, dragging moves the mark, letting go plays the ball.</summary>
     public class TouchPad : MonoBehaviour
     {
-        class Btn { public RectTransform rt; public float size = 1, speed; public Image image; public Vector2 at; public float r; public Ask ask; public int finger = -1; public Vector2 from; }
+        class Btn { public RectTransform rt; public float size = 1, speed; public Image image; public Vector2 at; public float r; public Ask ask; public int finger = -1; public Vector2 from; public float at0 = -9, up = -9; public bool brief; public Image badge; }
         readonly Btn[] shots = new Btn[3]; RectTransform root, ring, knob, pause, wave; Image power, waveImage; float pulse, waveAge = 9; Canvas canvas; int stick = -1, softFinger = -1; Vector2 softLast; RectTransform invite, inviteDot; Image inviteImage, inviteFill; float inviteAge; Vector2 origin; static Sprite disc;
         const float Radius = 95;
         public bool On { get; private set; }
         public Vector2 Move { get; private set; } public Vector2 Aim { get; private set; }
         /// <summary>A finger holds the mark of the soft shot: where it is on the screen and how far it moved since the last picture, in canvas units.</summary>
+        /// <summary>Says whether the special shot of a button can be used.</summary>
+        public System.Func<int, bool> Special; static readonly string[] SpecialNames = { "2x Spin", "2x Wall", "2x Legs" }; const float Twice = .34f, Brief = .24f;
         /// <summary>Says whether a point of the screen lies on the far court: a finger there is always the soft shot, also on the left half.</summary>
         public System.Func<Vector2, bool> Far; /// <summary>The colour of the mark. The finger covers the mark itself, so the ring around it says whether an opponent gets there.</summary>
         public Color SoftColor = Color.white; public bool Soft => softFinger >= 0; public Vector2 SoftPx { get; private set; } public Vector2 Drag { get; private set; }
@@ -36,6 +39,7 @@ namespace Padel
             canvas = c; root = new GameObject("Touch controls", typeof(RectTransform)).GetComponent<RectTransform>(); root.SetParent(c.transform, false); root.anchorMin = Vector2.zero; root.anchorMax = Vector2.one; root.offsetMin = root.offsetMax = Vector2.zero; root.SetAsFirstSibling();
             wave = Dot("Wave", Color.white, 10, new Vector2(1, 0), Vector2.zero); waveImage = wave.GetComponent<Image>(); waveImage.sprite = Art("TouchRing"); waveImage.color = Color.clear;
             shots[0] = Shot("Hit", "TouchHit", new Vector2(-206, 204), 130, Ask.Any, new Color(.10f, .20f, .04f), 52, 0); shots[1] = Shot("Lob", "TouchLob", new Vector2(-478, 142), 96, Ask.Lob, Color.white, 42, -40); shots[2] = Shot("Smash", "TouchSmash", new Vector2(-142, 472), 100, Ask.Smash, Color.white, 34, -34);
+            for (int i = 0; i < 3; i++) { var b = Dot("Special", new Color(.04f, .05f, .07f, .82f), 10, new Vector2(1, 0), shots[i].at + new Vector2(0, -shots[i].r * 1.02f)); b.sizeDelta = new Vector2(124, 40); shots[i].badge = b.GetComponent<Image>(); shots[i].badge.sprite = Ui.Round; shots[i].badge.type = Image.Type.Sliced; Text(SpecialNames[i], b, 24).color = Ui.Accent; }
             var back = Dot("Track", new Color(0, 0, 0, .35f), 10, new Vector2(1, 0), Vector2.zero); back.GetComponent<Image>().sprite = Art("TouchRing"); power = Dot("Power", Color.white, 10, new Vector2(.5f, .5f), Vector2.zero).GetComponent<Image>(); power.sprite = Art("TouchRing"); power.type = Image.Type.Filled; power.fillMethod = Image.FillMethod.Radial360; power.fillOrigin = (int)Image.Origin360.Top; power.transform.SetParent(back, false); back.gameObject.SetActive(false);
             ring = Dot("Stick", new Color(1, 1, 1, .16f), Radius * 2.3f, Vector2.zero, new Vector2(230, 230)); knob = Dot("Knob", new Color(1, 1, 1, .5f), 84, Vector2.zero, new Vector2(230, 230));
             pause = Dot("Pause", new Color(.04f, .07f, .12f, .7f), 104, new Vector2(0, 1), new Vector2(74, -74)); Text("II", pause, 38);
@@ -69,7 +73,7 @@ namespace Padel
             if (!On) return; pulse = lob ? pulse + dt * 6 : 0; int held = -1; dt = Mathf.Min(dt, .033f);
             for (int i = 0; i < 3; i++)
             {
-                var b = shots[i]; bool down = b.finger >= 0; if (down) held = i; float goal = down ? .86f : i == 1 && lob ? 1.05f + .10f * Mathf.Abs(Mathf.Sin(pulse)) : 1;
+                var b = shots[i]; bool down = b.finger >= 0; if (down) held = i; bool special = Special != null && Special(i); if (b.badge.gameObject.activeSelf != special) b.badge.gameObject.SetActive(special); float goal = down ? .86f : i == 1 && lob ? 1.05f + .10f * Mathf.Abs(Mathf.Sin(pulse)) : 1;
                 b.speed += ((goal - b.size) * 420 - b.speed * 17) * dt; b.size += b.speed * dt; b.rt.localScale = Vector3.one * b.size; b.rt.localRotation = Quaternion.Euler(0, 0, i == 1 && lob && !down ? Mathf.Sin(pulse * 2) * 4 : 0); b.image.color = new Color(1, 1, 1, down || i == 1 && lob ? 1 : .88f);
             }
             var track = (RectTransform)power.transform.parent; track.gameObject.SetActive(held >= 0 || Soft);
@@ -93,13 +97,13 @@ namespace Padel
                 if (id == softFinger) { if (gone) { Cancel = true; softFinger = -1; } else if (ended) { Release = true; softFinger = -1; } else { softAlive = true; Drag += p - softLast; softLast = p; SoftPx = px; } continue; }
                 bool mine = false;
                 for (int i = 0; i < 3; i++) if (shots[i].finger == id)
-                { mine = true; var b = shots[i]; if (gone) { Cancel = true; b.finger = -1; } else if (ended) { Release = true; b.finger = -1; } else { alive[i] = true; Aim = Dead(Vector2.ClampMagnitude((p - b.from) / 110f, 1)); } }
+                { mine = true; var b = shots[i]; if (gone) { Cancel = true; b.finger = -1; } else if (ended) { Release = true; b.finger = -1; b.up = Time.unscaledTime; b.brief = b.up - b.at0 < Brief; } else { alive[i] = true; Aim = Dead(Vector2.ClampMagnitude((p - b.from) / 110f, 1)); } }
                 if (mine || !(ph == UnityEngine.InputSystem.TouchPhase.Began || t.press.wasPressedThisFrame) || ended || gone) continue;
                 if (((Vector2)pause.position - px).magnitude < 76 * k) { Pause = true; continue; }
                 int hit = -1; float best = 99; for (int i = 0; i < 3; i++) { float d = ((Vector2)shots[i].rt.position - px).magnitude / (shots[i].r * k); if (d < best) { best = d; hit = i; } } if (best > 1.25f) hit = -1;
                 if (hit >= 0)
                 {   // one shot at a time: a second button is ignored while the first is held
-                    Tap = true; bool busy = softFinger >= 0; foreach (var b in shots) busy |= b.finger >= 0; if (busy) continue; shots[hit].finger = id; shots[hit].from = p; alive[hit] = true; Press = true; Wave(shots[hit]); Ask = shots[hit].ask; Aim = Vector2.zero;
+                    Tap = true; bool busy = softFinger >= 0; foreach (var b in shots) busy |= b.finger >= 0; if (busy) continue; shots[hit].finger = id; shots[hit].from = p; alive[hit] = true; Press = true; Wave(shots[hit]); var now = shots[hit]; bool again = now.brief && Time.unscaledTime - now.up < Twice && Special != null && Special(hit); now.at0 = Time.unscaledTime; now.brief = false; Ask = again ? Ask.Spin + hit : now.ask; Aim = Vector2.zero;
                 }
                 else if (p.x < w * .5f && stick < 0 && !(Far != null && softFinger < 0 && Far(px))) { stick = id; stickAlive = true; origin = p; Move = Vector2.zero; }
                 else if (best > 1.6f && softFinger < 0)

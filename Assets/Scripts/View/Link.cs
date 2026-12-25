@@ -22,7 +22,7 @@ namespace Padel
     /// A browser takes part as well: it opens a data channel to the other browser, or to the small answering end (Rtc) on the socket of the game.</summary>
     public class Link : IDisposable
     {
-        public const int Version = 3, Port = 47800; public enum Stage { Starting, Waiting, Reaching, Open, OtherVersion, Failed }
+        public const int Version = 4, Port = 47800; public enum Stage { Starting, Waiting, Reaching, Open, OtherVersion, Failed }
         public const int Room = 4, Seat = 5, Play = 6; const int Ping = 1, Pong = 2, Leave = 3, Busy = 7, Mark = 0xA7;
         public Stage At { get; private set; } = Stage.Starting; public readonly bool Host; public readonly string Code; public bool Left { get; private set; } public bool Taken { get; private set; }
         /// <summary>Milliseconds there and back; seconds since the other side was heard; seconds in the present stage.</summary>

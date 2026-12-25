@@ -7,7 +7,7 @@ namespace Padel
     /// <summary>Everything on screen while playing: broadcast scoreboard, announcements, shot meter, drill card, intro cards and fades.</summary>
     public class Hud : MonoBehaviour
     {
-        public static readonly string[] DrillNames = { "", "Smash drill", "Bandeja drill", "Bajada drill", "Por tres drill", "Groundstroke drill", "Target challenge" };
+        public static readonly string[] DrillNames = { "", "Smash drill", "Bandeja drill", "Bajada drill", "Por tres drill", "Groundstroke drill", "Target challenge", "Spin shot", "Wall shot", "Between the legs" };
         const float Meter = 340; static readonly Vector2 TR = new Vector2(1, 1), TL = new Vector2(0, 1), Mid = Vector2.one * .5f, Low = new Vector2(.5f, 0), Up = new Vector2(.5f, 1);
         CanvasGroup play, banner, intro; RectTransform board, bannerBox, drill, charge, introTop, introLow; Text[] names = new Text[2], games = new Text[2], points = new Text[2]; readonly Text[,] sets = new Text[2, 2]; readonly RawImage[] faces = new RawImage[4]; Image[] lead = new Image[2]; RectTransform serve;
         Text state, message, sub, hint, chip, drillName, drillScore, drillText, ip1, ip2, iv, ia; Image stateBox, chipBox, fill, green, black, bannerLine; float until = -1, chipUntil, show, chipShow, introShow, fade, fadeGoal; bool introOn; string lastLine;
