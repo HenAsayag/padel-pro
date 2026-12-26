@@ -21,7 +21,7 @@ namespace Padel
 
         void Start()
         {
-            var args = Environment.GetCommandLineArgs(); int shots = Array.IndexOf(args, "-padelShots"); Profile.Frozen = shots >= 0; SetQuality(Profile.Quality); if (Application.isMobilePlatform) Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            var args = Environment.GetCommandLineArgs(); int shots = Array.IndexOf(args, "-padelShots"); Profile.Frozen = shots >= 0; SetQuality(Profile.Quality); if (Application.isMobilePlatform) Screen.sleepTimeout = SleepTimeout.NeverSleep; padUsed = Profile.Tv;
             hud = new GameObject("HUD").AddComponent<Hud>(); sfx = new GameObject("Sound").AddComponent<Sfx>(); menu = new GameObject("Menu").AddComponent<Menu>(); menu.Sound = sfx.Click; fx = new GameObject("Effects").AddComponent<Fx>(); fx.Build(venue.parts.fx);
             touch = hud.gameObject.AddComponent<TouchPad>(); touch.Build(hud.Canvas); touch.Far = px => mode == Mode.Play && me != null && cam && MarkAt(px, out _, .12f); touch.Special = k => mode == Mode.Play && sim != null && Usable(k);
             landing = Marker("Landing", .22f, out landMat); spot = Marker("Contact spot", .46f, out spotMat); BuildSoft(); target = Marker("Target", 1.3f, out targetMat); foreach (var q in new[] { .45f, .9f }) { var inner = Marker("Ring", q, out var im); im.color = new Color(1, .95f, .62f, .8f); inner.SetParent(target, false); inner.localRotation = Quaternion.identity; inner.gameObject.SetActive(true); } targetMat.color = new Color(1, 1, 1, .9f);
@@ -38,7 +38,7 @@ namespace Padel
             int cross = Array.IndexOf(args, "-padelHands"); if (cross >= 0 && cross + 1 < args.Length) { Profile.Frozen = true; StartCoroutine(HandsOnly(args[cross + 1])); }
             int near = Array.IndexOf(args, "-padelFaces"); if (near >= 0 && near + 1 < args.Length) { Profile.Frozen = true; StartCoroutine(Faces(args[near + 1])); }
         }
-        void Hints() => hud.Hint(touch.On || Application.isMobilePlatform || !Profile.Hints || demo ? "" : KeyRow());
+        void Hints() => hud.Hint(touch.On || ByTouch || !Profile.Hints || demo ? "" : KeyRow());
         /// <summary>The keys in use, for the row at the lower edge. Orders go to the partner only where there is one that the computer plays.</summary>
         string KeyRow()
         {
@@ -168,7 +168,7 @@ namespace Padel
         {
             if (duel != null) freeze = 0; freeze -= dt; rumble -= dt; if (rumble <= 0 && shaking != null) { shaking.ResetHaptics(); shaking = null; } bool end = !demo && duel == null && mode == Mode.Play && sim.Score.Winner >= 0 && pointAge < 1.1f && sim.Phase != Phase.MatchOver; tension = freeze > 0 ? .06f : Mathf.MoveTowards(tension < .1f ? 1 : tension, end ? .38f : 1, dt * (end ? 6 : 2)); return tension;
         }
-        void Rumble(float low, float high, float time) { if (!Profile.Rumble || !padUsed || Gamepad.current == null) return; shaking = Gamepad.current; shaking.SetMotorSpeeds(low, high); rumble = time; }
+        void Rumble(float low, float high, float time) { var g = Pads.Used; if (!Profile.Rumble || !padUsed || g == null) return; shaking = g; shaking.SetMotorSpeeds(low, high); rumble = time; }
         void OnApplicationFocus(bool on) { if (!on && shaking != null) { shaking.ResetHaptics(); shaking = null; } }
         void OnDisable() { if (shaking != null) shaking.ResetHaptics(); }
 
@@ -201,12 +201,12 @@ namespace Padel
 
         void ReadInput()
         {
-            var k = Keyboard.current; var pads = Gamepad.all; var g = pads.Count > 0 ? pads[0] : null; var a = new PlayerInput(); bool start = false, esc = false;
-            bool playing = mode == Mode.Play && !paused && !demo; bool tap = Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame; if (tap) { wantTouch = true; if (Profile.Web) Finger(true); } else if (k != null && k.anyKey.wasPressedThisFrame && !Application.isMobilePlatform) { wantTouch = false; if (Profile.Web) Finger(false); }
-            bool was = touch.On; touch.Show(playing && (wantTouch || Application.isMobilePlatform)); if (touch.On != was) { Hints(); if (playing) Card(); } touch.Read(); int nx = 0, ny = 0; bool ok = false;
+            var k = Keyboard.current; var pads = Pads.All; var g = pads.Count > 0 ? pads[0] : null; var a = new PlayerInput(); bool start = false, esc = false;
+            bool playing = mode == Mode.Play && !paused && !demo; bool tap = Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame; if (tap) { wantTouch = true; if (Application.isMobilePlatform) padUsed = false; if (Profile.Web) Finger(true); } else if (k != null && k.anyKey.wasPressedThisFrame && !Application.isMobilePlatform) { wantTouch = false; if (Profile.Web) Finger(false); }
+            bool was = touch.On; touch.Show(playing && (wantTouch || ByTouch)); if (touch.On != was) { Hints(); if (playing) Card(); } touch.Read(); int nx = 0, ny = 0; bool ok = false;
             if (k != null) { start = k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame; esc = k.escapeKey.wasPressedThisFrame || Profile.Web && !menu.Editing && k.pKey.wasPressedThisFrame; ok = start || k.spaceKey.wasPressedThisFrame || Profile.Web && !menu.Editing && k.aKey.wasPressedThisFrame; nx = (k.rightArrowKey.isPressed ? 1 : 0) - (k.leftArrowKey.isPressed ? 1 : 0); ny = (k.upArrowKey.isPressed ? 1 : 0) - (k.downArrowKey.isPressed ? 1 : 0); }
             if (g != null) { var st = g.leftStick.ReadValue(); nx += (g.dpad.right.isPressed || st.x > .6f ? 1 : 0) - (g.dpad.left.isPressed || st.x < -.6f ? 1 : 0); ny += (g.dpad.up.isPressed || st.y > .6f ? 1 : 0) - (g.dpad.down.isPressed || st.y < -.6f ? 1 : 0); start |= g.startButton.wasPressedThisFrame; ok |= g.buttonSouth.wasPressedThisFrame; if (menu.IsOpen) esc |= g.buttonEast.wasPressedThisFrame || paused && g.startButton.wasPressedThisFrame; }
-            bool pad = padUsed; if (k != null && k.anyKey.wasPressedThisFrame) pad = false; else if (g != null && (g.leftStick.ReadValue().magnitude > .5f || g.buttonSouth.wasPressedThisFrame || g.startButton.wasPressedThisFrame || g.dpad.IsActuated())) pad = true; if (pad != padUsed) { padUsed = pad; if (mode == Mode.Play) { Hints(); Card(); } }
+            bool pad = padUsed; if (k != null && k.anyKey.wasPressedThisFrame && !Profile.Tv) pad = false; else if (g != null && (g.leftStick.ReadValue().magnitude > .5f || g.buttonSouth.wasPressedThisFrame || g.startButton.wasPressedThisFrame || g.dpad.IsActuated())) pad = true; if (pad != padUsed) { padUsed = pad; if (pad && Application.isMobilePlatform) wantTouch = false; if (mode == Mode.Play) { Hints(); Card(); } }
             if (!ready || busy) return;
             if (titleOn) { if (titleAge > .4f && (ok || esc || tap || k != null && k.anyKey.wasPressedThisFrame || g != null && g.startButton.wasPressedThisFrame || Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)) { titleOn = false; sfx.Click(2); FirstPage(); } return; }
             if (menu.IsOpen) { menu.Drive(Math.Sign(nx), Math.Sign(ny), ok, esc, Profile.Step); return; }
@@ -246,6 +246,8 @@ namespace Padel
             if (g2 != null) { var b = new PlayerInput(); Buttons(g2, ref heldB, ref b); if (heldB != null && !heldB.isPressed) { b.Release = true; heldB = null; } Skilled(ref b, ref heldB); Sticks(mate, g2.leftStick.ReadValue(), g2.rightStick.ReadValue(), b.Press, ref rightB, ref b); if (b.Press && b.Ask == Ask.Drop) { b.Aim = SoftStart; b.Steer = true; } b.Move = Vector2.zero; sim.Feed(1, b); }
         }
         bool wantTouch, told; int tips;
+        /// <summary>A phone or tablet without a gamepad in use. There the touch controls are always shown; a tap brings them back.</summary>
+        bool ByTouch => Application.isMobilePlatform && !Profile.Tv && !padUsed;
         /// <summary>In a browser the way a person plays decides about the menus: a tablet that calls itself a computer still gets the large ones.</summary>
         void Finger(bool on) { if (Ui.Touch == on) return; Ui.Touch = on; if (menu.IsOpen && mode == Mode.Menu) { if (menu.Title == "Your player" || menu.Title == "Players") Page2(menu.Index); else if (link == null) MainPage(); else if (inLobby) OnlineLobby(); else WaitPage(); } }
 
