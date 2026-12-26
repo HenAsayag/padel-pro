@@ -249,7 +249,7 @@ namespace Padel
         /// <summary>Puts the names of the keys, buttons or touch controls in use into a text. {smash}, {soft} and the special shots are whole phrases, the others are names.</summary>
         string Say(string s)
         {
-            bool t = touch.On || Application.isMobilePlatform; string By(string finger, string pad, string web, string keys) => t ? finger : padUsed ? pad : Profile.Web ? web : keys;
+            bool t = touch.On || ByTouch; string By(string finger, string pad, string web, string keys) => t ? finger : padUsed ? pad : Profile.Web ? web : keys;
             foreach (var (a, b) in new[] { ("{move}", By("the left stick", "the left stick", "the arrows", "WASD")), ("{aim}", By("the left stick", "the left stick", "the arrows", "the arrows")), ("{hit}", By("the racket", "A", "A", "Space")), ("{bandeja}", By("the racket", "X", "B", "B")), ("{bajada}", By("the racket", "RT", "N", "N")), ("{smash}", By("Drag the racket left", "Hold B", "Hold D", "Hold I")),
                 ("{soft}", By("Drag the racket down, move the target short, let go", "Hold R1, move the target with a stick, let go", "Hold F, move the target with the arrows, let go", "Hold F, move the target with the arrows, let go")), ("{spin}", By("Drag the racket to Spin", "Hold L1 + A", "Hold Z", "Hold U")), ("{wall}", By("Drag the racket to Wall", "Hold L1 + X", "Hold X", "Hold O")), ("{legs}", By("Drag the racket to Legs", "Hold L1 + B", "Hold V", "Hold P")) }) s = s.Replace(a, b); return s;
         }

@@ -114,6 +114,7 @@
 - `Build/Padel.exe -padelMotion <תיקייה>`: אותו משחק בכל פעם; מודד החלקת נעליים וקפיצות פתאומיות במפרקים ושומר רצועות תמונות.
 - `Build/Padel.exe -padelDuel <תיקייה> host` ובמקביל `-padelDuel <תיקייה> join`: שני עותקים משחקים זה מול זה. `-padelNet 40,15,0.03` מוסיף השהיה, תנודות ואובדן חבילות. `-padelCode 12345678` קובע את הקוד מראש.
 - `Padel > Build Android APK`: בונה `Build-Android/Padel.apk` (ARM64, לרוחב, Android 8 ומעלה). הכלים (Java, SDK, NDK) בתיקייה `android-tools` ליד הפרויקט. צריך בערך 15 ג׳יגה פנויים בדיסק. ה־APK חתום בחתימת פיתוח: מתאים להתקנה ישירה, לא לחנות.
+- **Android TV:** אותו APK מופיע גם במסך הבית של הטלוויזיה (`Assets/Icons/tv_banner.png`) ומשחקים בו עם שלט משחק. `View/Pads.cs` מתעלם מהתקני מערכת שמציגים את עצמם כשלט, כמו `virtual-search` ב־SHIELD.
 
 ## קרדיטים
 
