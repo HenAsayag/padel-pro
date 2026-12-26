@@ -11,6 +11,15 @@ namespace Padel
         /// <summary>Phone or browser: the lean look, less work per picture.</summary>
         public static bool Slim => Web || Application.isMobilePlatform;
         public static readonly bool Web = Application.platform == RuntimePlatform.WebGLPlayer || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-padelWeb") >= 0;
+        /// <summary>An Android TV box: no touch screen, played with a gamepad.</summary>
+        public static readonly bool Tv = Leanback();
+        static bool Leanback()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try { using var u = new AndroidJavaClass("com.unity3d.player.UnityPlayer"); using var act = u.GetStatic<AndroidJavaObject>("currentActivity"); using var pm = act.Call<AndroidJavaObject>("getPackageManager"); return pm.Call<bool>("hasSystemFeature", "android.software.leanback"); } catch (System.Exception e) { Debug.LogWarning("PADEL no TV check: " + e.Message); }
+#endif
+            return false;
+        }
         public static int Music { get => I("music", 6); set => I("music", 0, Mathf.Clamp(value, 0, 10)); }
         public static int Effects { get => I("effects", 9); set => I("effects", 0, Mathf.Clamp(value, 0, 10)); }
         public static int Fans { get => I("fans", 7); set => I("fans", 0, Mathf.Clamp(value, 0, 10)); }

@@ -13,7 +13,7 @@ namespace Padel
     {
         public static readonly Color Ink = new Color(.039f, .043f, .055f), Panel = new Color(.071f, .078f, .098f, .99f), Glass = new Color(.055f, .060f, .075f, .88f), Row = new Color(.150f, .160f, .192f, .96f), Lit = new Color(.26f, .275f, .32f, 1f), Off = new Color(.36f, .38f, .43f), Accent = new Color(.890f, .200f, .150f), Bright = new Color(1f, .36f, .28f), Warm = new Color(1f, .53f, .44f), Quiet = new Color(1, 1, 1, .88f), Soft = new Color(.76f, .78f, .82f), Faint = new Color(.56f, .58f, .63f), Rival = new Color(.80f, .86f, .94f), Shade = new Color(.020f, .022f, .030f, .93f);
         /// <summary>Large finger-sized menus: always on phones and tablets.</summary>
-        public static bool Touch = Application.isMobilePlatform;
+        public static bool Touch = Application.isMobilePlatform && !Profile.Tv;
         static Font regular, bold; public static Font Regular => regular ? regular : regular = Resources.Load<Font>("UI"); public static Font Bold => bold ? bold : bold = Resources.Load<Font>("UIBold");
         static Sprite round, fade;
         public static Sprite Round
