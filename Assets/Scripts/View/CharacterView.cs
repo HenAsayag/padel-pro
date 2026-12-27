@@ -135,14 +135,28 @@ namespace Padel
             }
             foreach (var s in swaps) if (s.r && s.all != null) { Mine(s.all, s.r.name); Mine(s.few, s.r.name); }
         }
+        /// <summary>Which racket of the shop a player holds, or -1 for the own one of the model.</summary>
+        public static System.Func<int, int> Holds; static readonly Dictionary<(Material, int), Material> painted = new Dictionary<(Material, int), Material>(); readonly Dictionary<Renderer, Material[]> bare = new Dictionary<Renderer, Material[]>();
+        void Hand(int player)
+        {
+            int k = Holds == null ? -1 : Holds(player); Material Paint(Material m)
+            {
+                if (!m || !m.name.Contains("_Racket")) return m; int part = m.name.EndsWith("_Plain") ? 1 : m.name.Contains("_Face") ? 0 : m.name.Contains("_Frame") ? 1 : m.name.Contains("_Grip") ? 2 : m.name.Contains("_EVA") ? 3 : 4; if (part == 4) return m; if (painted.TryGetValue((m, k), out var had) && had) return had;
+                var n = new Material(m) { name = m.name }; string map = n.HasProperty("baseColorTexture") ? "baseColorTexture" : "_BaseMap", ink = n.HasProperty("baseColorFactor") ? "baseColorFactor" : "_BaseColor"; if (part == 0) { n.SetTexture(map, Pics.FaceOf(k)); n.SetColor(ink, Color.white); } else { var c = Menu.Hex(part == 2 ? Pics.Grips[k] : Pics.Frames[k]); if (part == 3) c = Color.Lerp(c, Color.black, .25f); if (n.HasProperty("_Vertex")) n.SetFloat("_Vertex", 0); n.SetColor(ink, c); } painted[(m, k)] = n; return n;
+            }
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+            {
+                if (!bare.TryGetValue(r, out var was)) { was = r.sharedMaterials; if (!System.Array.Exists(was, m => m && m.name.Contains("_Racket"))) continue; bare[r] = was; } if (k < 0) { r.sharedMaterials = was; continue; } var now = new Material[was.Length]; for (int i = 0; i < now.Length; i++) now[i] = Paint(was[i]); r.sharedMaterials = now;
+            }
+        }
         /// <summary>Recolours the shirt, shorts and skirt. The change is made once per garment texture and kept.</summary>
         public void Dress(int player, int kit, Venue v)
         {
-            Wear(player); player = Profile.Model(player);
+            Wear(player); Hand(player); player = Profile.Model(player);
             foreach (var r in GetComponentsInChildren<Renderer>()) if (r.sharedMaterial && r.sharedMaterial.name.Contains("Kit_"))
             {
                 var m = r.sharedMaterial; if (!original.TryGetValue(r, out var src)) original[r] = src = m.GetTexture("_BaseMap"); if (!src) continue; if (kit == 0) { if (m.GetTexture("_BaseMap") != src) r.material.SetTexture("_BaseMap", src); continue; }
-                if (!dyed.TryGetValue((src, kit), out var t) || !t) dyed[(src, kit)] = t = v.Hue(src, Profile.KitFrom[player], .09f, Profile.KitHue[kit], 1, 1); r.material.SetTexture("_BaseMap", t);
+                if (!dyed.TryGetValue((src, kit), out var t) || !t) dyed[(src, kit)] = t = v.Hue(src, Profile.KitFrom[player], .09f, Profile.KitHue[kit], Profile.KitSat[kit], Profile.KitVal[kit]); r.material.SetTexture("_BaseMap", t);
             }
         }
         readonly Dictionary<Renderer, Texture> original = new Dictionary<Renderer, Texture>(); static readonly Dictionary<(Texture, int), RenderTexture> dyed = new Dictionary<(Texture, int), RenderTexture>();

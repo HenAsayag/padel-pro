@@ -1,12 +1,14 @@
 namespace Padel
 {
-    /// <summary>Quick match: first to three games with deuce and advantage. Full set: golden point, six games (two clear), tie-break at 6-6. A full match can be best of three sets.</summary>
+    /// <summary>Quick match: first to three (or as many as asked for) games with deuce and advantage. Full set: golden point, six games (two clear), tie-break at 6-6. A full match can be best of three sets.</summary>
     public class Score
     {
         public readonly int[] Points = new int[2], Games = new int[2];
         public readonly bool Quick;
         public readonly int SetsToWin; public readonly int[] Sets = new int[2]; public readonly System.Collections.Generic.List<(int a, int b)> Finished = new System.Collections.Generic.List<(int a, int b)>();
-        public Score(bool quick = false, int setsToWin = 1) { Quick = quick; SetsToWin = setsToWin; }
+        public Score(bool quick = false, int setsToWin = 1, int games = 3) { Quick = quick; SetsToWin = setsToWin; this.games = games; }
+        /// <summary>Games that win a quick match.</summary>
+        readonly int games;
         public int GamesPlayed { get; private set; }
         public int Winner { get; private set; } = -1;
         public bool TieBreak => !Quick && Games[0] == 6 && Games[1] == 6;
@@ -22,7 +24,7 @@ namespace Padel
             int a = Points[team] + 1, b = Points[1 - team];
             return TieBreak ? a >= 7 && a - b >= 2 : a >= 4 && (!Quick || a - b >= 2);
         }
-        bool SetWith(int team) { int g = Games[team] + 1; return Quick ? g >= 3 : TieBreak || g >= 6 && g - Games[1 - team] >= 2; }
+        bool SetWith(int team) { int g = Games[team] + 1; return Quick ? g >= games : TieBreak || g >= 6 && g - Games[1 - team] >= 2; }
         /// <summary>Would the next point win the game or the match for this team?</summary>
         public bool GamePoint(int team) => Winner < 0 && GameWith(team);
         public bool SetPoint(int team) => GamePoint(team) && SetWith(team);

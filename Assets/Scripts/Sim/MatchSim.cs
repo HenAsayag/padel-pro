@@ -105,6 +105,8 @@ namespace Padel
         bool Kind(Athlete p) => Forgive > 0 && p.Human && !p.AutoMove && Drill == Drill.None;
         /// <summary>How hard the coming ball is to return, 0..1: its speed and how far the player is from it.</summary>
         float Hard(float stretch) => Mathf.Clamp01(.75f * Mathf.InverseLerp(11f, 21f, Ball.Vel.magnitude) + .65f * stretch * stretch);
+        /// <summary>What the racket of the person adds. Always plain in a match between two homes.</summary>
+        public Feel Feel;
         public int HitTeam => hitTeam;
         public float TimingHelp = 1f;                         // widens the release window for beginners
         public Drill Drill { get; private set; }
@@ -125,9 +127,9 @@ namespace Padel
         readonly PlayerInput[] input = new PlayerInput[4]; readonly bool[] pressed = new bool[4], released = new bool[4], reset = new bool[4];
         bool gameEnded; readonly int[] order = new int[2]; int flight, hitTeam, bounces, tick; bool serveFlight, netTouched, cord, ownGlass, wasOut; float phaseTime, acc, serveSide, replan, servePower = -1; Vector3 ballPrev;
 
-        public MatchSim(int human = 0, int seed = 1, bool quick = false, Drill drill = Drill.None, int sets = 1, bool solo = false)
+        public MatchSim(int human = 0, int seed = 1, bool quick = false, Drill drill = Drill.None, int sets = 1, bool solo = false, int games = 3)
         {
-            rng = new System.Random(seed); Score = new Score(quick, sets); Drill = drill; Solo = solo && drill == Drill.None;
+            rng = new System.Random(seed); Score = new Score(quick, sets, games); Drill = drill; Solo = solo && drill == Drill.None;
             for (int i = 0; i < 4; i++) Players[i] = new Athlete { Index = i, Team = i / 2, Away = Solo && i % 2 == 1, Human = i == human, Side = i % 2 == 0 ? 1 : -1 };
             SetupPoint(true); foreach (var p in Players) { p.prevPos = p.ViewPos = p.Pos; p.prevYaw = p.ViewYaw = p.Yaw; }
         }
@@ -273,6 +275,17 @@ namespace Padel
 
         /// <summary>The three shots that a person learns: which one the button asks for.</summary>
         static bool Trick(Ask a, out Shot s) { s = a == Ask.Spin ? Shot.Spin : a == Ask.Wall ? Shot.OwnGlass : Shot.Tween; return a >= Ask.Spin; }
+        /// <summary>The learned shot that comes out of the one button for hitting, or Any. The aim decides: wide to a side the spin, back towards the own glass the wall shot,
+        /// and back after a ball that has passed the player the one between the legs. know: bit 0 spin, 1 wall, 2 legs. now: what came out until now; it stays a little longer than it takes to get it, so nothing flickers.</summary>
+        public Ask Fitting(Athlete p, Vector2 aim, Vector2 run, int know, Ask now)
+        {
+            if (know == 0 || Phase != Phase.Rally || hitTeam == p.Team || p.Swing != Swing.None) return Ask.Any; bool Knows(Ask a) => (know >> (a - Ask.Spin) & 1) == 1;
+            float back = -aim.y; bool wall = back > (now == Ask.Wall ? .38f : .52f), legs = back > (now == Ask.Legs ? .38f : .52f) || run.y < -.55f;
+            if (Knows(Ask.Legs) && legs) { var q = Intercept(p, Ask.Legs); if (q.Reachable && (Drill == Drill.Legs || now == Ask.Legs || run.y < -.55f && (q.Stand.z - p.Pos.z) * p.Forward < -.5f)) return Ask.Legs; }
+            if (Knows(Ask.Wall) && wall && Intercept(p, Ask.Wall).Reachable) return Ask.Wall;
+            if (Knows(Ask.Spin) && !wall && Mathf.Abs(aim.x) > (now == Ask.Spin ? .56f : .70f)) { var q = Intercept(p, Ask.Spin); if (q.Reachable && q.Ball.y > .3f && q.Ball.y < 1.3f) return Ask.Spin; }
+            return Ask.Any;
+        }
         static bool Tricky(Shot s) => s is Shot.Spin or Shot.OwnGlass or Shot.Tween;
         /// <summary>Played with the back to the net: towards the own glass, or between the legs.</summary>
         static bool Backwards(Ask a) => a == Ask.Wall || a == Ask.Legs;
@@ -289,7 +302,8 @@ namespace Padel
             if (Phase == Phase.PreServe || Phase == Phase.Serving) return ServeTarget(p, p.Aim);
             if (s == Shot.Drop) return new Vector3(DropWide * p.Aim.x * p.Forward, 0, p.Forward * Mathf.Lerp(DropNear, DropFar, .5f + .5f * p.Aim.y));
             float w = power < 0 ? .6f : Mathf.Clamp01(power), z = s switch { Shot.Lob => 8.3f, Shot.Smash => Mathf.Lerp(4.6f, 6.4f, w), Shot.Bandeja => 7.4f, Shot.Bajada => 6.4f, Shot.OwnGlass => 8.2f, Shot.Tween => 6.6f, _ => Mathf.Lerp(5.4f, 7.6f, w) };
-            z = p.Aim.y >= 0 ? Mathf.Lerp(z, 9.35f, p.Aim.y) : Mathf.Lerp(z, 2.05f, -p.Aim.y); if (s == Shot.Lob) z = Mathf.Max(5.4f, z); if (s == Shot.OwnGlass) z = Mathf.Clamp(z, 3.6f, 8.8f);
+            float y = s is Shot.OwnGlass or Shot.Tween ? Mathf.Max(0, p.Aim.y) : p.Aim.y;      // aiming back only chose these two; they still go deep
+            z = y >= 0 ? Mathf.Lerp(z, 9.35f, y) : Mathf.Lerp(z, 2.05f, -y); if (s == Shot.Lob) z = Mathf.Max(5.4f, z); if (s == Shot.OwnGlass) z = Mathf.Clamp(z, 3.6f, 8.8f);
             return new Vector3(4.08f * p.Aim.x * p.Forward, 0, p.Forward * z);
         }
         Vector3 ServeTarget(Athlete p, Vector2 aim) => new Vector3(-serveSide * 2.4f + aim.x * p.Forward * 1.6f, 0, p.Forward * (4.9f + aim.y * 1.2f));
@@ -326,7 +340,7 @@ namespace Padel
         public bool CanReach(Athlete p, Swing s, Vector3 ball, out float dist)
         {
             var o = ShoulderOffset[(int)s]; o.y = Mathf.Clamp(ball.y + .55f, o.y - KneeBend, o.y); var sh = p.Pos + Turn(o, p.Yaw); dist = (ball - sh).magnitude;
-            var local = Turn(ball - p.Pos, -p.Yaw); return dist <= Reach + (Kind(p) ? .25f * Forgive : 0) && local.z > -.45f;
+            var local = Turn(ball - p.Pos, -p.Yaw); return dist <= Reach + (Kind(p) ? .25f * Forgive : 0) + (p.Human ? Feel.Ease : 0) && local.z > -.45f;
         }
 
         /// <summary>Computer players turn and take the racket back early, on the way to the ball.</summary>
@@ -430,7 +444,7 @@ namespace Padel
                 kick = shot == Shot.Smash && from.y > 2.05f && depth <= 5.8f && stretch < .5f && power >= .85f && Mathf.Abs(p.Aim.x) > .35f && p.Aim.y < -.35f;
                 target = AimAt(p, shot, power);
                 // a soft ball needs calm feet and an easy ball, not a certain power: whoever plans it may hold the button as long as it takes
-                Scatter(ref target, shot == Shot.Drop ? (power < .5f ? .40f : .12f) + stretch * .7f + .5f * Mathf.InverseLerp(14f, 24f, Ball.Vel.magnitude) : (Precision(power, p.Over) + stretch * .5f) * (Kind(p) ? 1 - .5f * Forgive : 1)); if (shot == Shot.Drop) p.Over = 0;
+                Scatter(ref target, shot == Shot.Drop ? (power < .5f ? .40f : .12f) + stretch * .7f + .5f * Mathf.InverseLerp(14f, 24f, Ball.Vel.magnitude) : (Precision(power, p.Over) + stretch * .5f) * (Kind(p) ? 1 - .5f * Forgive : 1) * (1 - Feel.Aim)); if (shot == Shot.Drop) p.Over = 0;
                 if (Kind(p)) { target.x = Mathf.Clamp(target.x, -4.35f, 4.35f); target.z = f * Mathf.Clamp(target.z * f, shot == Shot.Drop ? .9f : 1.9f, 9.2f); }
             }
             else
@@ -441,6 +455,7 @@ namespace Padel
             }
             float w = power < 0 ? .55f : power, pace = Mathf.Lerp(.86f, 1.12f, w);
             float speed = shot == Shot.Drop ? DropSpeed : pace * Speed(shot, from);
+            if (p.Human && shot != Shot.Drop && shot != Shot.Lob) speed *= 1 + Feel.Pace;
             float clear = Above(shot); clear += Gauss() * (.07f + .13f * stretch) * (p.Human ? .7f : 1.25f - s * .8f);
             float spin = shot switch { Shot.Smash => 70f, Shot.Bandeja => -95f, Shot.Bajada => -60f, Shot.Volley => -60f, Shot.Lob => 25f, Shot.Chiquita => 80f, Shot.Drop => DropSpin, Shot.Spin => 110f, Shot.Tween => 30f, _ => 75f }, side = 0;
             // the ball bends towards the side the person aims at; without a side the natural one of the stroke
@@ -450,6 +465,7 @@ namespace Padel
             risk *= 1f + 2.4f * stretch * stretch + 1.6f * Mathf.InverseLerp(8f, 22f, Ball.Vel.magnitude) + Mathf.Max(0, RallyHits - 10) * .14f + (shot == Shot.Smash ? .5f : shot == Shot.Tween ? .4f : 0);
             float whirl = Mathf.InverseLerp(40, 190, Mathf.Abs(Ball.Spin.y)); risk *= 1 + 1.2f * whirl; if (!p.Human) Scatter(ref target, .45f * whirl);      // a ball full of side spin leaves the racket where it wants
             if (Kind(p)) { float hard = Hard(stretch); risk = Mathf.Lerp(risk, .004f + .42f * hard * hard + .02f * Mathf.Min(1, p.Over), Forgive) + .05f * whirl; if (shot != Shot.Smash) clear = Mathf.Max(clear, shot == Shot.Drop ? .10f : .17f); }
+            if (p.Human) risk *= 1 - Feel.Safe;
             bool miss = Rand(0, 1) < Mathf.Min(risk, .5f);
             if (miss) { if (shot == Shot.Drop || Rand(0, 1) < .5f) { target.z = f * .5f; clear = -9f; } else target.z = f * Rand(10.4f, 12.5f); }      // into the net, or long at the glass
             Vector3 v;
@@ -548,7 +564,7 @@ namespace Padel
         public float Spread(Athlete p)
         {
             float away = Phase == Phase.Rally && hitTeam != p.Team && p.Plan.Valid && p.Swing == Swing.None ? Mathf.Clamp01(Flat(p.Pos - p.Plan.Stand) / .6f) : 0;
-            return (Precision(p.Preparing ? p.Charge : p.Power, p.Over) + away * .5f) * (Kind(p) ? 1 - .5f * Forgive : 1);
+            return (Precision(p.Preparing ? p.Charge : p.Power, p.Over) + away * .5f) * (Kind(p) ? 1 - .5f * Forgive : 1) * (1 - Feel.Aim);
         }
         void Scatter(ref Vector3 t, float e) { t.x += Gauss() * e; t.z += Gauss() * e; }
         int CountAtNet(int team) { int n = 0; foreach (var o in Players) if (o.Team == team && Mathf.Abs(o.Pos.z) < 4.5f) n++; return n; }
@@ -657,8 +673,7 @@ namespace Padel
                     float back = -stand.z * p.Forward; if (back > 9.55f || back < .25f || (s.Out ? Mathf.Abs(stand.x) < 5.35f || Mathf.Abs(stand.x) > 12f : Mathf.Abs(stand.x) > 4.65f)) continue;
                     float dist = Way(p, stand), late = Mathf.Max(0, dist - .25f) / (own ? Steps(p, stand) : top) + .16f * Mathf.Clamp01(dist) - left - grace, leadLate = ContactTime[k] * (1 - FromPrep * p.Prep) / FastSwing - left; if (turned) leadLate = Mathf.Max(leadLate, spinRound - left);
                     float cost = Mathf.Abs(dy) * 1.6f + dist * .3f + left * Hurry + (j == 1 ? .15f : 0) + (over ? .1f : 0) + (s.Out ? 1f : 0);
-                    if (k == (int)Swing.Smash && p.Human && ask == Ask.Any) cost += 1.2f;      // a person smashes on purpose, with the smash button
-                    else if (k == (int)Swing.Smash) cost += Mathf.Max(0, net - 2.2f) * .45f - left * (Hurry - .3f) - 1.1f;       // step in: a smash is worth a moment, and near the net it can leave the court
+                    if (k == (int)Swing.Smash) cost += Mathf.Max(0, net - 2.2f) * .45f - left * (Hurry - .3f) - 1.1f;       // step in: a smash is worth a moment, and near the net it can leave the court
                     if (s.Bounces == 0 && !over && Up(p)) cost -= 1.4f;       // hold the net
                     if (late > 0) cost += 6 + late * 14;
                     if (leadLate > 0) cost += 3 + leadLate * 20;

@@ -6,21 +6,20 @@ using UnityEngine.UI;
 namespace Padel
 {
     /// <summary>On-screen controls: a floating stick for the left thumb and one racket button for the right one. Holding the racket loads a normal hit;
-    /// dragging it chooses another shot while the power goes on: up the lob, down the soft shot, left the smash, right the learned special shots.
-    /// A small key around the button names the directions. The left thumb aims. A finger on the far court still puts the soft shot exactly there.</summary>
+    /// dragging it chooses another shot while the power goes on: up the lob, down the soft shot. Smash and learned shots come out of the racket by themselves;
+    /// its sign then says which one. A small key around the button names the two directions. The left thumb aims. A finger on the far court still puts the soft shot exactly there.</summary>
     public class TouchPad : MonoBehaviour
     {
         /// <summary>One direction of the racket button. Middle and half width of its part of the circle are in degrees, 0 is to the right, 90 up.</summary>
-        public class Way { public Ask ask; public string name; public int sign; public float mid, half; public bool locked; public float lit; public Image icon; public Text text; }
+        public class Way { public Ask ask; public string name; public int sign; public float mid, half; public float lit; public Image icon; public Text text; }
         class Key : Pen
         {   // the button with its key: a dark ring with a part for every direction, and the power around it
             public const float Knob = 84, In = 98, Out = 206, Track = 214; public TouchPad pad; public float Charge, Press; public bool Held; public Color Fill = Color.white; public Vector2 Shift;
             protected override void Draw()
             {
-                edge = 1.4f; var none = Vector2.zero; Slice(none, In, Out, 0, Mathf.PI * 2, new Color(.035f, .040f, .055f, Mathf.Lerp(.78f, .86f, Press)), 72);      // lighter while no finger is on it, so the court shows through
+                edge = 1.4f; var none = Vector2.zero; foreach (var w in pad.ways) Slice(none, In, Out, (w.mid - w.half) * Mathf.Deg2Rad, (w.mid + w.half) * Mathf.Deg2Rad, new Color(.035f, .040f, .055f, Mathf.Lerp(.78f, .86f, Press)), 34);      // lighter while no finger is on it, so the court shows through
                 foreach (var w in pad.ways) if (w.lit > .01f) Slice(none, In, Out, (w.mid - w.half) * Mathf.Deg2Rad, (w.mid + w.half) * Mathf.Deg2Rad, new Color(1, 1, 1, .96f * w.lit), 28);
-                foreach (var w in pad.ways) { var d = Turn((w.mid + w.half) * Mathf.Deg2Rad); Line(d * (In + 6), d * (Out - 6), 2, new Color(1, 1, 1, .26f)); }
-                Slice(none, Out - 1.5f, Out + 1.5f, 0, Mathf.PI * 2, new Color(1, 1, 1, .55f), 72);
+                foreach (var w in pad.ways) Slice(none, Out - 1.5f, Out + 1.5f, (w.mid - w.half) * Mathf.Deg2Rad, (w.mid + w.half) * Mathf.Deg2Rad, new Color(1, 1, 1, .55f), 34);
                 if (Held)
                 {
                     const float top = Mathf.PI / 2, all = Mathf.PI * 2; Slice(none, Track, Track + 13, 0, all, new Color(.03f, .035f, .05f, .62f), 72); if (!pad.gentle) Slice(none, Track, Track + 13, top - all * MatchSim.SweetHigh, top - all * MatchSim.SweetLow, new Color(.28f, .96f, .36f, .5f), 14);
@@ -29,17 +28,16 @@ namespace Padel
                 Slice(Shift, 0, Knob, 0, Mathf.PI * 2, Color.Lerp(Ui.Accent, new Color(1, .42f, .34f), Press), 48); Slice(Shift, Knob - 5, Knob - 2, 0, Mathf.PI * 2, new Color(1, 1, 1, .85f), 48);
             }
         }
-        readonly List<Way> ways = new List<Way>(); int mask = -1; Key key; RectTransform wheel, racket, root, ring, knob, pause, wave; Image power, waveImage; float pulse, pulse2, waveAge = 9, tilt, squash = 1, spring; bool gentle; Canvas canvas; int stick = -1, softFinger = -1, finger = -1, choice = -1; Vector2 softLast, origin, from, pull; static Sprite disc, hoop;
+        readonly List<Way> ways = new List<Way>(); Key key; readonly Dictionary<Ask, Image> signs = new Dictionary<Ask, Image>(); float turned; RectTransform wheel, racket, root, ring, knob, pause, wave; Image power, waveImage; float pulse, pulse2, waveAge = 9, tilt, squash = 1, spring; bool gentle; Canvas canvas; int stick = -1, softFinger = -1, finger = -1, choice = -1; Vector2 softLast, origin, from, pull; static Sprite disc, hoop;
         const float Radius = 95, Far1 = 46, Near1 = 30;
         public bool On { get; private set; } public Vector2 Move { get; private set; }
-        /// <summary>Says whether a special shot can be used.</summary>
-        public System.Func<int, bool> Special; /// <summary>Says whether a point of the screen lies on the far court: a finger there is always the soft shot, also on the left half.</summary>
+        /// <summary>What the held button will give; the racket on it becomes the sign of that shot.</summary>
+        public Ask Coming; /// <summary>Says whether a point of the screen lies on the far court: a finger there is always the soft shot, also on the left half.</summary>
         public System.Func<Vector2, bool> Far; /// <summary>The colour of the mark. The finger covers the mark itself, so the ring around it says whether an opponent gets there.</summary>
         public Color SoftColor = Color.white; public bool Soft => softFinger >= 0; /// <summary>A finger holds the mark of the soft shot: where it is on the screen and how far it moved since the last picture, in canvas units.</summary>
         public Vector2 SoftPx { get; private set; } public Vector2 Drag { get; private set; }
         /// <summary>Both opponents are far back: the part of the soft shot glows.</summary>
-        public bool SoftNow; /// <summary>The thumb is on the place of a special shot although none is learned.</summary>
-        public bool Locked => finger >= 0 && choice >= 0 && ways[choice].locked;
+        public bool SoftNow;
         /// <summary>Again: the finger was already down and only chose another shot.</summary>
         public bool Again { get; private set; } public bool Press { get; private set; } public bool Release { get; private set; } public bool Cancel { get; private set; } public bool Pause { get; private set; } public bool Tap { get; private set; } public Ask Ask { get; private set; }
 
@@ -75,18 +73,17 @@ namespace Padel
             void Around(RectTransform p, float size, float a) { var h = Dot("Line", new Color(1, 1, 1, a), size, Vector2.one * .5f, Vector2.zero); h.GetComponent<Image>().sprite = Hoop; h.SetParent(p, false); }
             Ways(); root.gameObject.SetActive(false);
         }
-        /// <summary>Deals the circle out: three shots that everybody has, and on the right the special ones that are learned.</summary>
+        /// <summary>The two directions of the button, and the signs that the racket can turn into.</summary>
         void Ways()
         {
-            int now = 0; for (int k = 0; k < 3; k++) if (Special != null && Special(k)) now |= 1 << k; if (now == mask || finger >= 0) return; mask = now; foreach (var w in ways) { Destroy(w.icon.gameObject); Destroy(w.text.gameObject); } ways.Clear();
-            var names = new[] { "Spin", "Wall", "Legs" }; int n = 0; for (int k = 0; k < 3; k++) n += now >> k & 1; float side = n == 3 ? 63 : n == 2 ? 52 : 45, turn = 90 - (45 - side) * .5f;
-            void Add(Ask a, string s, int sign, float mid, float half, bool locked = false)
+            if (ways.Count > 0) return;
+            void Add(Ask a, string s, int sign, float mid)
             {
-                var at = new Vector2(Mathf.Cos(mid * Mathf.Deg2Rad), Mathf.Sin(mid * Mathf.Deg2Rad)) * (Key.In + Key.Out) * .5f; bool tight = half < 24; float size = tight ? 48 : 60; var w = new Way { ask = a, name = s, sign = sign, mid = mid, half = half, locked = locked };
-                w.icon = Ui.Sign(wheel, sign, Vector2.one * .5f, at + new Vector2(0, tight ? 13 : 14), size, Color.white); w.text = Ui.Label(wheel, s, tight ? 24 : 27, Color.white, TextAnchor.MiddleCenter, Vector2.one * .5f, at + new Vector2(0, tight ? -21 : -28), new Vector2(110, 30), true); ways.Add(w);
+                var at = new Vector2(Mathf.Cos(mid * Mathf.Deg2Rad), Mathf.Sin(mid * Mathf.Deg2Rad)) * (Key.In + Key.Out) * .5f; var w = new Way { ask = a, name = s, sign = sign, mid = mid, half = 62 };
+                w.icon = Ui.Sign(wheel, sign, Vector2.one * .5f, at + new Vector2(0, 14), 60, Color.white); w.text = Ui.Label(wheel, s, 27, Color.white, TextAnchor.MiddleCenter, Vector2.one * .5f, at + new Vector2(0, -28), new Vector2(110, 30), true); ways.Add(w);
             }
-            if (n == 0) Add(Ask.Spin, "Special", Ui.StarSign, 0, 45, true); else { float each = side / n, at = side - each; for (int k = 0; k < 3; k++) if ((now >> k & 1) == 1) { Add(Ask.Spin + k, names[k], Ui.SpinSign + k, at, each); at -= each * 2; } }
-            float half = (135 - side) * .5f; Add(Ask.Lob, "Lob", Ui.LobSign, side + half, half); Add(Ask.Smash, "Smash", Ui.SmashSign, 180, 45); Add(Ask.Drop, "Soft", Ui.SoftSign, -side - half, half); racket.SetAsLastSibling();
+            Add(Ask.Lob, "Lob", Ui.LobSign, 90); Add(Ask.Drop, "Soft", Ui.SoftSign, -90); racket.SetAsLastSibling();
+            foreach (var (a, k) in new[] { (Ask.Smash, Ui.SmashSign), (Ask.Spin, Ui.SpinSign), (Ask.Wall, Ui.SpinSign + 1), (Ask.Legs, Ui.SpinSign + 2) }) { var m = Ui.Sign(wheel, k, Vector2.one * .5f, Vector2.zero, 112, Color.clear); signs[a] = m; }
         }
         static Sprite Art(string n) { var t = Resources.Load<Texture2D>(n); return Sprite.Create(t, new Rect(0, 0, t.width, t.height), Vector2.one * .5f); }
         RectTransform Dot(string n, Color c, float size, Vector2 anchor, Vector2 pos) { var g = new GameObject(n, typeof(RectTransform)); g.transform.SetParent(root, false); var m = g.AddComponent<Image>(); m.sprite = Disc; m.color = c; m.raycastTarget = false; var r = m.rectTransform; r.sizeDelta = Vector2.one * size; r.anchorMin = r.anchorMax = anchor; r.anchoredPosition = pos; return r; }
@@ -104,10 +101,12 @@ namespace Padel
             float gone = Mathf.Max(0, (Screen.width - Screen.safeArea.xMax) / canvas.scaleFactor - 26); wheel.anchoredPosition = new Vector2(-262 - gone, 246);
             for (int i = 0; i < ways.Count; i++)
             {
-                var w = ways[i]; bool on = held && i == choice; float want = on ? w.locked ? .28f : 1 : w.ask == Ask.Lob && lob ? .20f + .16f * Mathf.Sin(pulse) : w.ask == Ask.Drop && SoftNow ? .20f + .16f * Mathf.Sin(pulse2) : 0; w.lit = Mathf.MoveTowards(w.lit, want, dt * 12); bool ink = w.lit > .55f; var c = ink ? Ui.Ink : new Color(1, 1, 1, w.locked ? .5f : 1); w.icon.color = w.text.color = c; w.icon.transform.localScale = Vector3.one * (1 + (on && !w.locked ? .10f : 0));
+                var w = ways[i]; bool on = held && i == choice; float want = on ? 1 : w.ask == Ask.Lob && lob ? .20f + .16f * Mathf.Sin(pulse) : w.ask == Ask.Drop && SoftNow ? .20f + .16f * Mathf.Sin(pulse2) : 0; w.lit = Mathf.MoveTowards(w.lit, want, dt * 12); bool ink = w.lit > .55f; var c = ink ? Ui.Ink : Color.white; w.icon.color = w.text.color = c; w.icon.transform.localScale = Vector3.one * (1 + (on ? .10f : 0));
             }
             var lean = held ? Vector2.ClampMagnitude(pull * .4f, 20) : Vector2.zero; key.Shift = Vector2.Lerp(key.Shift, lean, 1 - Mathf.Exp(-26 * dt)); tilt = Mathf.LerpAngle(tilt, -32 - (held ? Mathf.Clamp(pull.x, -60, 60) * .5f : 0), 1 - Mathf.Exp(-18 * dt)); spring += (((held ? .93f : 1) - squash) * 420 - spring * 17) * dt; squash += spring * dt;
-            racket.anchoredPosition = key.Shift; racket.localRotation = Quaternion.Euler(0, 0, tilt); racket.localScale = Vector3.one * squash; key.Press = Mathf.MoveTowards(key.Press, held ? 1 : 0, dt * 9); key.Held = held; key.Charge = charge; key.Fill = gentle ? charge >= .5f ? new Color(.28f, .96f, .36f) : Color.white : charge < MatchSim.SweetLow ? Color.Lerp(Color.white, new Color(1, .93f, .28f), charge) : charge <= MatchSim.SweetHigh ? new Color(.28f, .96f, .36f) : new Color(1f, .34f, .24f); key.SetVerticesDirty();
+            racket.anchoredPosition = key.Shift; racket.localRotation = Quaternion.Euler(0, 0, tilt); racket.localScale = Vector3.one * squash;
+            var sign = held && choice < 0 && signs.TryGetValue(Coming, out var now) ? now : null; turned = Mathf.MoveTowards(turned, sign ? 1 : 0, dt * 9); racket.GetComponent<Image>().color = new Color(1, 1, 1, 1 - turned); foreach (var m in signs.Values) { m.color = new Color(1, 1, 1, m == sign ? turned : Mathf.Min(turned, Mathf.MoveTowards(m.color.a, 0, dt * 14))); m.rectTransform.anchoredPosition = key.Shift; m.transform.localScale = Vector3.one * squash * (.7f + .3f * turned); }
+            key.Press = Mathf.MoveTowards(key.Press, held ? 1 : 0, dt * 9); key.Held = held; key.Charge = charge; key.Fill = gentle ? charge >= .5f ? new Color(.28f, .96f, .36f) : Color.white : charge < MatchSim.SweetLow ? Color.Lerp(Color.white, new Color(1, .93f, .28f), charge) : charge <= MatchSim.SweetHigh ? new Color(.28f, .96f, .36f) : new Color(1f, .34f, .24f); key.SetVerticesDirty();
             var track = (RectTransform)power.transform.parent; track.gameObject.SetActive(Soft); if (Soft) { track.anchoredPosition = softLast; track.sizeDelta = power.rectTransform.sizeDelta = Vector2.one * 250; power.rectTransform.anchoredPosition = Vector2.zero; power.fillAmount = charge; power.color = SoftColor; }
             waveAge += dt * 2.6f; waveImage.color = new Color(1, 1, 1, waveAge < 1 ? .8f * (1 - waveAge) : 0); wave.localScale = Vector3.one * (1 + waveAge * .7f);
         }
@@ -121,7 +120,7 @@ namespace Padel
         int Pointed()
         {
             float d = pull.magnitude; if (d < (choice < 0 ? Far1 : Near1)) return -1; float a = Mathf.Atan2(pull.y, pull.x) * Mathf.Rad2Deg; if (choice >= 0 && Mathf.Abs(Mathf.DeltaAngle(a, ways[choice].mid)) < ways[choice].half + 7) return choice;
-            int best = choice; float near = 999; for (int i = 0; i < ways.Count; i++) { float off = Mathf.Abs(Mathf.DeltaAngle(a, ways[i].mid)) - ways[i].half; if (off < near) { near = off; best = i; } } return best;
+            int best = choice; float near = 999; for (int i = 0; i < ways.Count; i++) { float off = Mathf.Abs(Mathf.DeltaAngle(a, ways[i].mid)) - ways[i].half; if (off < near) { near = off; best = i; } } return near < 16 ? best : -1;
         }
         void Choose(bool first) { int to = Pointed(); if (to == choice && !first) return; choice = to; Press = true; Again = !first; Ask = choice < 0 ? Ask.Any : ways[choice].ask; }
 

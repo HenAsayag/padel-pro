@@ -31,10 +31,6 @@ namespace Padel
         const string Site = "https://henasayag.github.io/padel-web/"; float knock; bool Hosting => link != null && link.Host; int MyCast => Hosting ? room.Host : room.Guest; int OtherCast => Hosting ? room.Guest : room.Host; string OtherName => room.Names[OtherCast] ?? "";
 
         // ---------------------------------------------------------------- pages
-        void OnlinePage()
-        {
-            Stand(1, Profile.Player, Profile.Partner); Page("Play online", "Two homes, one match. Computer, phone and browser play together", MainPage, 0, Homes, new Row("Create a game", () => Connect(true, Link.NewCode()), "You get a code for the other player", true), new Row("Join with a code", EnterCode, "Type the code that the other player sees"), new Row("Back", MainPage));
-        }
         void Homes(RectTransform p) => Table(p, "How it works", new List<(string, string)> { ("One player", "Create a game, send the code or link"), ("The other player", "Join with the code, or open the link"), ("Both players", "Any device, the same version") });
         void EnterCode() => menu.Edit("Code from the other player", "", s => Connect(false, s), true);
 
@@ -139,7 +135,7 @@ namespace Padel
         // ---------------------------------------------------------------- the end
         void Hangup() { if (link == null) return; link.Bye(); link.Dispose(); link = null; inLobby = false; Shared(null); }
         void LeaveOnline() { if (busy) return; Hangup(); Home(MainPage); }
-        void Gone() { string who = roomKnown ? OtherName : "The other player"; Hangup(); lost = false; Home(() => { Stand(1, Profile.Player, Profile.Partner); Page(who + " left", "The online match is over", MainPage, 0, null, new Row("Play online again", OnlinePage, "", true), new Row("Main menu", MainPage)); }); }
+        void Gone() { string who = roomKnown ? OtherName : "The other player"; Hangup(); lost = false; Home(() => { Stand(1, Profile.Player, Profile.Partner); Page(who + " left", "The online match is over", MainPage, 0, null, new Row("Play with a friend again", OnlinePage, "", true), new Row("Main menu", MainPage)); }); }
         void OnApplicationQuit() => Hangup();
     }
 }

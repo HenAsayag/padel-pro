@@ -57,7 +57,11 @@ namespace Padel
         public static string GivenName(int i) => Frozen ? test.TryGetValue("name" + i, out var v) ? (string)v : "" : PlayerPrefs.GetString("name" + i, "");
         public static void Name(int i, string s) { if (Frozen) test["name" + i] = s.Trim(); else { PlayerPrefs.SetString("name" + i, s.Trim()); Save(); } }
         public static int Kit(int i) => Kits != null ? Kits[i] : OwnKit(i); public static int OwnKit(int i) => I("kit" + i, 0); public static void Kit(int i, int v) => I("kit" + i, 0, (v % KitNames.Length + KitNames.Length) % KitNames.Length);
-        public static readonly string[] KitNames = { "Original", "Red", "Gold", "Green", "Turquoise", "Purple" }; public static readonly float[] KitHue = { 0, .995f, .125f, .36f, .50f, .76f };
+        public static readonly string[] KitNames = { "Original", "Red", "Gold", "Green", "Turquoise", "Purple", "Clay", "Wave", "Night" }; public static readonly float[] KitHue = { 0, .995f, .125f, .36f, .50f, .76f, .05f, .57f, .62f }, KitSat = { 1, 1, 1, 1, 1, 1, .95f, 1, .35f }, KitVal = { 1, 1, 1, 1, 1, 1, .85f, .9f, .16f };
+        /// <summary>The first six outfits belong to everybody, the others come from the shop.</summary>
+        public const int FreeKits = 6;
+        /// <summary>Coins, rackets, bags and tasks in one line.</summary>
+        public static string Club { get => Frozen ? test.TryGetValue("purse", out var v) ? (string)v : "" : PlayerPrefs.GetString("purse", ""); set { if (Frozen) test["purse"] = value; else PlayerPrefs.SetString("purse", value); } }
         /// <summary>Accent hue of each player's original kit.</summary>
         public static readonly float[] KitFrom = new[] { .05f, .943f, .493f, .218f, .414f };
 

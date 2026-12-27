@@ -72,7 +72,7 @@ namespace Padel
         {
             bool play = me != null && !demo && mode == Mode.Play && sim.Phase != Phase.MatchOver; if (!play) { gauge.Step(false, null, "", dt); return; }
             var head = me.ViewPos + Vector3.up * 1.62f; if (gauge.Show <= 0 && gauge.BreathShow <= 0) gauge.Side = me.Plan.Valid && cam.WorldToScreenPoint(me.Plan.Ball).x > cam.WorldToScreenPoint(head).x + Screen.height * .012f ? -1 : 1; gauge.Head = head;
-            gauge.Step(true, me, me.Ask switch { Ask.Lob => "Lob", Ask.Smash => "Smash", Ask.Bandeja => "Bandeja", Ask.Bajada => "Bajada", Ask.Drop => "Soft", Ask.Spin => "Spin", Ask.Wall => "Wall", Ask.Legs => "Legs", _ => "" }, dt);
+            gauge.Step(true, me, Coming() switch { Ask.Lob => "Lob", Ask.Smash => "Smash", Ask.Bandeja => "Bandeja", Ask.Bajada => "Bajada", Ask.Drop => "Soft", Ask.Spin => "Spin", Ask.Wall => "Wall", Ask.Legs => "Legs", _ => "" }, dt);
         }
         bool aimTold;
 
@@ -88,7 +88,7 @@ namespace Padel
             }
             // both opponents far back: the moment for a soft ball
             float near = 99; if (mine) foreach (var o in sim.Players) if (o.Team != me.Team) near = Mathf.Min(near, Mathf.Abs(o.Pos.z)); bool far = mine && !soft && !me.Armed && near > 5.4f && near < 90;
-            if (far && !farTold && farTips < 4 && sim.Drill == Drill.None) { farTips++; hud.Chip(touch.On ? "They are far back: soft shot, drag down" : padUsed ? "They are far back: soft shot (R1)" : "They are far back: soft shot (F)"); } farTold = far;
+            if (far && !farTold && farTips < 4 && sim.Drill == Drill.None) { farTips++; hud.Chip(touch.On ? "They are far back: soft shot, drag down" : padUsed ? "They are far back: soft shot (R1)" : Say("They are far back: soft shot ({softkey})")); } farTold = far;
             touch.SoftNow = far;
             // the feet decide: the ring on the own side grows while the player is away from it
             if (mine) { float d = Flat(me.Pos - me.Plan.Stand); bool there = d < .6f; spotMat.color = there ? new Color(.3f, 1f, .45f, .95f) : new Color(1, 1, 1, .85f); spot.localScale = Vector3.one * (there ? 1 : 1.15f + .18f * Mathf.Sin(Time.time * 11)); bool run = d > 1.3f && sim.Drill == Drill.None; if (run && !runTold && runTips < 3) { runTips++; hud.Chip("Run to the ring"); } runTold = run; }

@@ -228,6 +228,19 @@ public class SimTests
         foreach (float x in new[] { -.7f, .7f }) { var m = new MatchSim(0, 8, true, d); var p = m.Players[0]; float down = -1, off = 0, turned = 0; int n = 0; m.OnHit += (h, s) => { if (h != p) return; Assert.AreEqual(shot, s); off += Vector2.Distance(new Vector2(m.Landing.x, m.Landing.z), new Vector2(p.AimPoint.x, p.AimPoint.z)); turned += Mathf.Abs(Mathf.DeltaAngle(0, p.Yaw)); n++; };
             while (m.DrillTries < 12 && m.Time < 200) Person(m, 1 / 60f, ref down, new Vector2(x, .1f), ask, .41f); Assert.Greater(n, 9); Assert.Less(off / n, .6f); if (ask == Ask.Spin) Assert.Less(turned / n, 30); else Assert.Greater(turned / n, 150, "the back is turned to the net"); }
     }
+    /// <summary>One button: the aim alone brings out a learned shot, only when it is learned, and never on a ball that it does not fit.</summary>
+    [TestCase(Drill.Spin, Ask.Spin, .9f, 0f)] [TestCase(Drill.Wall, Ask.Wall, .2f, -.9f)] [TestCase(Drill.Legs, Ask.Legs, .2f, -.9f)] public void TheAimBringsOutTheLearnedShot(Drill d, Ask want, float x, float y)
+    {
+        var m = new MatchSim(0, 8, true, d); var p = m.Players[0]; var aim = new Vector2(x, y); int all = 1 << (want - Ask.Spin); Assert.AreEqual(Ask.Any, m.Fitting(p, aim, default, all, Ask.Any), "nothing before the ball comes");
+        while (!(m.Phase == Phase.Rally && m.HitTeam == 1 && p.Plan.Valid && p.Plan.Time - m.Time < .8f)) m.Tick(1 / 60f); p.Pos = p.Plan.Stand;
+        Assert.AreEqual(want, m.Fitting(p, aim, default, all, Ask.Any)); Assert.AreEqual(Ask.Any, m.Fitting(p, aim, default, 0, Ask.Any), "not learned"); Assert.AreEqual(Ask.Any, m.Fitting(p, Vector2.zero, default, all, Ask.Any), "aimed at the middle");
+        Assert.AreEqual(want, m.Fitting(p, aim * .7f, default, all, want), "stays a little longer"); Assert.AreEqual(Ask.Any, m.Fitting(p, aim * .3f, default, all, want));
+    }
+    /// <summary>There is no smash button: whoever stands under a high ball near the net and presses the normal one smashes it.</summary>
+    [Test] public void TheNormalButtonSmashesAHighBall()
+    {
+        var m = new MatchSim(0, 3, true, Drill.Smash); int smash = 0, n = 0; m.OnHit += (p, s) => { if (p.Index != 0) return; n++; if (s is Shot.Smash or Shot.Kick) smash++; }; float down = -1; while (m.DrillTries < 20 && m.Time < 300) Person(m, 1 / 60f, ref down, new Vector2(.4f, 0), Ask.Any, .41f); Assert.Greater(n, 10); Assert.GreaterOrEqual(smash, n * .7f, $"{smash} of {n}");
+    }
     /// <summary>A special shot that does not fit the ball becomes a plain one instead of a miss.</summary>
     [TestCase(.85f)] [TestCase(.4f)] public void AWrongSpecialShotStillHits(float forgive)
     {
