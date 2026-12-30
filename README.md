@@ -1,125 +1,127 @@
-# Padel Pro: פאדל בזוגות או אחד על אחד
+# Padel Pro: padel in doubles or one on one
 
-**לשחק מיד:** `Build/Padel.exe`
+A 3D padel game built with Unity, for Windows, Mac, Android and the browser, with online play between any two of them.
 
-**לפתוח את הפרויקט:** Unity Hub ← Add ← Add project from disk ← התיקייה הזאת (Unity 6000.7.1f1). לפתוח את `Assets/Scenes/Match.unity` וללחוץ Play.
+**Play now:** `Build/Padel.exe`
 
-**בעותק שהורד מ־Git:** מודלי השחקנים לא נכללים, כי ארבעה מהם מבוססים על אנשים אמיתיים. כדי להריץ או לבנות צריך להוסיף `Assets/Models/player1.glb` עד `player5.glb` (החמישי הוא השחקן שמעצבים במשחק, עם `player5_paint_face.png` ו־`player5_paint_head.png`) ואז לבחור `Padel > Rebuild scene`. גם `Build`, `Build-Android` ו־`Build-Mac` לא נכללים.
+**Open the project:** Unity Hub → Add → Add project from disk → this folder (Unity 6000.7.1f1). Open `Assets/Scenes/Match.unity` and press Play.
 
-## שליטה
+> **Cloned from Git?** The player models are not included, because four of them are based on real people. To run or build the game, add `Assets/Models/player1.glb` through `player5.glb` (the fifth is the player you design in the game, together with `player5_paint_face.png` and `player5_paint_head.png`), then choose `Padel > Rebuild scene`. The `Build`, `Build-Android` and `Build-Mac` folders are not included either.
 
-מחזיקים כפתור חבטה כדי לטעון ומשחררים. ליד השחקן מופיע פס כוח, והאזור הירוק בו (78%–93%) הוא המדויק ביותר, וטעינת יתר פוגעת בדיוק. השחרור נועל את העוצמה בלבד: את הכיוון אפשר לשנות עד המגע בכדור. השחקן לא רץ לכדור לבד: רצים לטבעת הלבנה, ורק הצעד האחרון נעשה אוטומטית. מיד אחרי המגע בכדור אפשר לרוץ. אם בורחים מהכדור, השותף לוקח אותו. יש שלושה כפתורים בלבד: חבטה, לוב ומכה רכה. כדור גבוה הופך לבד להנחתה או לבנדחה.
+## Controls
 
-המיקום קובע: מי שעומד רחוק מהטבעת חובט פחות מדויק, ומי שלא הגיע לא חובט. לחיצה קצת מוקדמת או מאוחרת עדיין הופכת לחבטה. בלי לחיצה אין חבטה, והנקודה אבודה. באימונים התזמון נשאר מדויק.
+Hold a shot button to charge and release to hit. A power bar appears next to the player. Its green zone (78%–93%) is the most accurate, and overcharging costs accuracy. Releasing locks power only, so you can keep changing direction until contact. The player does not run to the ball alone: run to the white ring, and only the last step is automatic. You can run again right after contact. If you run away from the ball, your partner takes it. There are only three buttons: hit, lob and soft shot. A high ball turns into a smash or a bandeja by itself.
 
-**מכה רכה מתוכננת:** מחזיקים RB (הכפתור R1), או F במקלדת. מטרה אדומה נפתחת במגרש של היריבים, מזיזים אותה עם הכיוון ומשחררים. נקודה ירוקה במרכז המטרה: אף יריב לא יגיע. צהובה: אולי. אדומה: יריב קרוב. היריבים מגיבים למכה הזאת באיחור, ומי שרחוק לא מספיק. מכדור מהיר מאוד המכה קשה יותר ויכולה להיעצר ברשת.
+Position decides: standing far from the ring makes the shot less accurate, and if you do not get there you do not hit. Pressing slightly early or late still becomes a shot. Without a press there is no shot, and the point is lost. In practice mode the timing stays strict.
 
-| פעולה | מקלדת | שלט |
+**Planned soft shot:** hold RB (the R1 button), or F on the keyboard. A red target opens on the opponents' court. Move it with the aim controls and release. A green dot in the middle of the target means no opponent will get there, yellow means maybe, and red means an opponent is close. Opponents react late to this shot, and those who are far away do not make it. Off a very fast ball the shot is harder and can end in the net.
+
+| Action | Keyboard | Gamepad |
 |---|---|---|
-| תנועה | WASD | סטיק שמאלי |
-| ספרינט (נגמר האוויר אחרי כשתי שניות, ומתמלא לבד) | Shift | LT |
-| שליחת השותף לרשת / אחורה, עד סוף הנקודה | E / Q | חצים למעלה / למטה |
-| התחלת הנקודה הבאה בלי לחכות | רווח | כפתור תחתון |
-| כיוון החבטה | חצים | סטיק שמאלי בזמן טעינה, או סטיק ימני (ואז השמאלי נשאר לריצה) |
-| חבטה / הגשה | רווח | כפתור תחתון |
-| לוב | L | כפתור עליון |
-| מכה רכה לנקודה מסומנת | F | RB (R1) |
-| איפוס כיוון | C | לחיצה על הסטיק השמאלי |
-| השהיה, אימונים והגדרות | Esc | Start או Select |
+| Move | WASD | Left stick |
+| Sprint (lasts about two seconds, refills on its own) | Shift | LT |
+| Send partner to the net / back, until the point ends | E / Q | D-pad up / down |
+| Start the next point without waiting | Space | Bottom button |
+| Aim | Arrow keys | Left stick while charging, or right stick (leaves the left stick free for running) |
+| Hit / serve | Space | Bottom button |
+| Lob | L | Top button |
+| Soft shot to a marked spot | F | RB (R1) |
+| Reset aim | C | Left stick click |
+| Pause, training and settings | Esc | Start or Select |
 
-**קיק / פור טרס:** הנחתה גבוהה עד 5.8 מ׳ מהרשת, טעינה של 85% ומעלה, וכיוון באלכסון למטה והחוצה.
+**Kick / por tres:** a high smash within 5.8 m of the net, charged to at least 85% and aimed diagonally down and out.
 
-**מכות מיוחדות:** בדף Skills משיגים אותן בכוכבים שצוברים במשחק: מסובבת 15, דרך הקיר 25, בין הרגליים 40, ואז לומדים את הטכניקה: שתי דוגמאות וארבעה כדורים טובים. אין להן כפתור. הן יוצאות לבד מכפתור החבטה כשהמכה נלמדה והרגע מתאים: כיוון רחב הצידה נותן מסובבת, כיוון אחורה אל הזכוכית שלך נותן מכה דרך הקיר, וריצה אחורה אחרי כדור שעבר נותנת מכה בין הרגליים. הסימן על כפתור המחבט מראה מה עומד לצאת.
+**Special shots:** get them on the Skills page with stars earned by playing: spin 15, off your own wall 25, between the legs 40. Then learn the technique: two demonstrations and four good balls. They have no button. The hit button plays them by itself once the shot is learned and the moment fits: aiming wide to the side gives the spin shot, aiming back at your own glass gives the shot off the wall, and running back after a ball that passed you gives the shot between the legs. The sign on the racket button shows what is about to come out.
 
-**שלט שני** קובע את התזמון והכיוון של השותף. השותף ממשיך לרוץ לבד.
+**A second gamepad** controls the partner's timing and aim. The partner keeps running on its own.
 
-**מסך מגע:** ג׳ויסטיק בצד שמאל וכפתור אחד עם מחבט בצד ימין. מחזיקים את המחבט, גוררים ומשחררים: בלי גרירה זו חבטה, למעלה לוב ולמטה מכה רכה. אפשר להחליף מכה באמצע הטעינה בלי לאבד את העוצמה. **מכה רכה לנקודה מדויקת:** נוגעים במגרש של היריבים, גוררים את המטרה ומרימים את האצבע.
+**Touch screen:** a joystick on the left and one racket button on the right. Hold the racket, drag and release: no drag is a hit, up is a lob and down is a soft shot. You can change the shot while charging without losing power. **Soft shot to an exact spot:** touch the opponents' court, drag the target and lift your finger.
 
-הטבעת הצהובה היא מקום הנחיתה של הכדור, הלבנה היא המקום לעמוד בו, והמטרה האדומה במגרש של היריבים היא היעד של החבטה שלך, עם קו מקווקו של מסלול הכדור. היא מופיעה רק כשמחזיקים כפתור חבטה.
+The yellow ring marks where the ball will land and the white ring where to stand. The red target on the opponents' court is the target of your shot, with a dashed line for the path of the ball. It appears only while you hold a shot button.
 
-## מה יש במשחק
+## Features
 
-| חלק | תוכן |
+| Area | Contents |
 |---|---|
-| השחקן שלך | המסך הראשון: שיער, צבע שיער, זקן, צבע עור, בגדים ושם. אפשר גם לבחור באחת מארבע הדמויות. הבחירה נשמרת |
-| משחק על מטבעות | בוחרים מקום (מועדון החוף, גג תל אביב, אולם מרכזי), משלמים כניסה, והמנצח מקבל את הקופה, ניסיון ותיק פרסים. מקומות חדשים נפתחים לפי רמה. בלי מטבעות אפשר לשחק בחוף בחינם. ארבעת המקומות הבאים (ברצלונה, פריז, דובאי, מדריד) מסומנים "Later" |
-| מחבטים | עשרה דגמים אמיתיים עם ציונים מ־padelful.com (נקרא ב־26.12.2026). כל מחבט משנה מעט את העוצמה, הדיוק וטווח ההגעה ונראה ביד השחקן. הציורים נעשו למשחק, בלי הלוגואים של היצרנים. שמות הדגמים והיצרנים שייכים לבעליהם |
-| חנות ומתנות | תיקים, תלבושות ושובל לכדור, הכול במטבעות שמרוויחים במשחק בלבד. מטבעות חינם כל 4 שעות, גלגל יומי ושלוש משימות ביום |
-| משחק ידידותי | בלי מטבעות, מתוך Practice: זוגות או אחד על אחד, ובחירת שותף או יריב, זירה, רמה ואורך: עד 3 משחקונים, סט מלא או הטוב משלושה סטים |
-| טורניר | כניסה ב־1,000 מטבעות. רבע גמר בחוף, חצי גמר על הגג וגמר באולם. המנצח מקבל 6,000 מטבעות ותיק גביע, הפסד מסיים את הטורניר |
-| אימון ואתגר | הדרכה בשישה צעדים, חבטות יסוד, הנחתה, בנדחה, בחאדה, פור טרס ואתגר מטרות עם שיא |
-| מכות מיוחדות | כוכבים שצוברים במשחק, שלוש מכות ושיעור טכניקה לכל אחת |
-| השחקנים | שינוי השחקן שלך, שמות וצבעי תלבושת |
-| הגדרות | עוצמות קול, איכות, שלוש מצלמות, קצב המשחק (רגיל הוא ברירת המחדל, מהיר, מהיר מאוד), העיגול שמראה לאן הכדור יפגע, רעד, הילוך חוזר (כבוי כברירת מחדל) ומסך מלא |
-| משחק ברשת | שני מכשירים, כל שילוב של Windows, Mac, דפדפן ו־Android, מאותו בית או משני בתים: זה נגד זה עם שותפים, אחד על אחד, או ביחד נגד המחשב |
+| Your player | The first screen: hair, hair color, beard, skin color, clothes and name. You can also choose one of the four characters. The choice is saved |
+| Matches for coins | Choose a place (Beach Club, Tel Aviv Rooftop, Central Arena) and pay the entry. The winner takes the pot, experience and a prize bag. New places open by level. With no coins you can play at the beach for free. The next four places (Barcelona, Paris, Dubai, Madrid) are marked "Later" |
+| Rackets | Ten real models with ratings from padelful.com (read on 26 December 2026). Each racket slightly changes power, accuracy and reach, and is visible in the player's hand. The drawings were made for the game, without the manufacturers' logos. Model and manufacturer names belong to their owners |
+| Shop and gifts | Bags, outfits and a ball trail, all for coins that can only be earned by playing. Free coins every 4 hours, a daily wheel and three tasks a day |
+| Friendly match | No coins, from Practice: doubles or one on one, with a choice of partner or opponent, venue, level and length: first to 3 games, a full set or best of three sets |
+| Tournament | Entry costs 1,000 coins. Quarterfinal at the beach, semifinal on the roof and final in the arena. The winner gets 6,000 coins and a cup bag, and a loss ends the tournament |
+| Practice and challenge | A six-step tutorial, groundstrokes, smash, bandeja, bajada, por tres and a target challenge with a high score |
+| Special shots | Stars earned by playing, three shots and a technique lesson for each |
+| Players | Change your player, names and outfit colors |
+| Settings | Volume, quality, three cameras, game speed (normal by default, fast, very fast), the ring that shows where the ball will land, vibration, replay (off by default) and full screen |
+| Online play | Two devices, any mix of Windows, Mac, browser and Android, in one home or two: against each other with partners, one on one, or together against the computer |
 
-שלוש הזירות: האולם המרכזי (לילה), גג תל אביב (שקיעה) ומועדון החוף (יום).
+The three venues are the Central Arena (night), Tel Aviv Rooftop (sunset) and the Beach Club (day).
 
-אפשר לצאת לאימון גם מתפריט ההשהיה. המשחק והניקוד נשמרים.
+Practice is also available from the pause menu. The match and score are kept.
 
-## משחק ברשת
+## Online play
 
-בשני הצדדים צריכה להיות אותה גרסה. אחד בוחר `Friends` ואז `Create a game` ומקבל קוד בן 8 ספרות וקישור. מי שפותח את הקישור נכנס למשחק בדפדפן, במחשב או בטלפון, בלי להתקין ובלי להקליד. מי שמשחק בגרסה מותקנת בוחר `Friends` ואז `Join with a code` ומקליד את הקוד. מי שיצר את המשחק קובע מגרש, קצב, אורך ומצב, ולוחץ `Start the match`.
+Both sides need the same version. One player chooses `Friends` and then `Create a game`, and gets an 8-digit code and a link. Whoever opens the link joins in the browser, on a computer or phone, with nothing to install or type. Players with an installed version choose `Friends` and then `Join with a code`, and type the code. The player who created the game sets the court, speed, length and mode, and presses `Start the match`.
 
-- **חיבור ישיר:** המשחק עצמו עובר ישירות בין שני המכשירים (UDP, ובדפדפן WebRTC). שני שירותי הודעות ציבוריים (MQTT: ‏broker.emqx.io ו־broker.hivemq.com) משמשים רק להחלפת הכתובות, מוצפנות בעזרת הקוד, ולא שומרים אותן. שרתי STUN של Google ו־Cloudflare אומרים לכל מכשיר מה הכתובת החיצונית שלו.
-- **אם הרשתות חוסמות חיבור ישיר:** אין שרת ביניים, ולכן יש רשתות סלולריות שבהן החיבור לא יצליח. ברשת WiFi ביתית זה עובד בדרך כלל. בין שתי גרסאות מותקנות אפשר גם להתקין Tailscale בשני המחשבים.
-- **ניתוק:** המשחק עוצר וממשיך כשהקו חוזר. השהיה של אחד עוצרת את שניהם.
+- **Direct connection:** the match itself runs directly between the two devices (UDP, and WebRTC in the browser). Two public message services (MQTT: broker.emqx.io and broker.hivemq.com) are used only to exchange the addresses, which are encrypted with the code, and they do not store them. STUN servers from Google and Cloudflare tell each device its outside address.
+- **If the networks block a direct connection:** there is no relay server, so on some mobile networks the connection will fail. On home WiFi it usually works. Between two installed versions you can also install Tailscale on both computers.
+- **Disconnects:** the match stops and continues when the line returns. A pause by one player pauses both.
 
-איך זה בנוי: `Sim/Duel.cs` מריץ את אותו משחק בשני המחשבים. המחשב שיצר את המשחק קובע, והשני רץ כמה צעדים קדימה כדי שהשליטה תגיב מיד, ומתקן את עצמו לפי כל חבילה. `Sim/MatchState.cs` כותב ומשחזר את כל מצב המשחק: כל ערך חדש שמשפיע על המשחק חייב להתווסף שם, והבדיקה `RestoredMatchGoesOnTheSame` מוצאת מה חסר. `View/Link.cs` הוא החיבור, `View/Board.cs` נקודת המפגש, `View/Rtc.cs` מאפשר לגרסה מותקנת לענות לדפדפן (STUN, DTLS, SCTP), `View/Web.cs` ו־`Plugins/WebGL/PadelNet.jslib` הם הצד של הדפדפן, ו־`View/Online.cs` המסכים.
+How it is built: `Sim/Duel.cs` runs the same match on both computers. The computer that created the match decides, and the other runs a few steps ahead so that the controls respond at once, and corrects itself with every packet. `Sim/MatchState.cs` writes and restores the full state of the match: every new value that affects play must be added there, and the `RestoredMatchGoesOnTheSame` test finds what is missing. `View/Link.cs` is the connection, `View/Board.cs` the meeting point, `View/Rtc.cs` lets an installed version answer a browser (STUN, DTLS, SCTP), `View/Web.cs` and `Plugins/WebGL/PadelNet.jslib` are the browser side, and `View/Online.cs` holds the screens.
 
-## הגרסה הרזה
+## The light edition
 
-הדפדפן והטלפון מקבלים אותו משחק ואותם חוקים עם גרפיקה קלה: שערות עבות ומעטות יותר (`Tools/web/lean.py`), גופים עם פחות משולשים (`Thin` ב־`ProjectSetup.cs`), אור אחד עם צל אחד (`Padel/Lean` והחלק `PADEL_PHONE` ב־`Character.shader`), ושמיים שמצוירים פעם אחת. בונים מפרויקט נפרד עם `Padel > Build browser game` ו־`Padel > Build Android APK`.
+The browser and the phone get the same game and rules with lighter graphics: fewer, thicker hairs (`Tools/web/lean.py`), bodies with fewer triangles (`Thin` in `ProjectSetup.cs`), one light with one shadow (`Padel/Lean` and the `PADEL_PHONE` part of `Character.shader`), and a sky that is drawn once. Build it from a separate project with `Padel > Build browser game` and `Padel > Build Android APK`.
 
 ## Mac
 
-המשחק נבנה גם ל־Mac: אפליקציה אחת ל־Apple Silicon ול־Intel, macOS 12 ומעלה, Metal. **היא נבנתה ונבדקה ב־Windows, ועוד לא הורצה על Mac אמיתי.**
+The game is also built for Mac: one app for Apple Silicon and Intel, macOS 12 and later, Metal. **It was built and tested on Windows, and has not yet run on a real Mac.**
 
-לבנייה ב־Windows (Git Bash): `Tools/mac/build.sh`. צריך את Mac Build Support (Mono) של Unity, Python 3 ואת מודלי השחקנים. הסקריפט בונה, חותם, בודק את החתימה ואורז את `Build-Mac/PadelPro-Mac.zip`.
+To build on Windows (Git Bash): `Tools/mac/build.sh`. It needs Unity's Mac Build Support (Mono), Python 3 and the player models. The script builds, signs, checks the signature and packs `Build-Mac/PadelPro-Mac.zip`.
 
-החתימה מקומית (ad hoc), בלי חשבון מפתח של Apple. לכן בפתיחה הראשונה ה־Mac חוסם את המשחק, ומאשרים אותו ב־System Settings > Privacy & Security > Open Anyway. ההוראות המלאות ב־`Tools/mac/READ ME FIRST.txt`.
+The signature is local (ad hoc), without an Apple developer account. The Mac therefore blocks the game the first time it is opened, and you allow it in System Settings > Privacy & Security > Open Anyway. Full instructions are in `Tools/mac/READ ME FIRST.txt`.
 
-## מבנה
+## Project structure
 
-| תיקייה | תוכן |
+| Path | Contents |
 |---|---|
-| `Assets/Scripts/Sim` | כדור, חוקים, ניקוד, תנועה ויריבים. לא תלוי בסצנה |
-| `Assets/Scripts/View` | דמויות, מצלמה, קלט, מסכים וצלילים |
-| `Assets/Editor/ProjectSetup.cs` | בונה את הסצנה והחומרים. תפריט `Padel` בעורך |
-| `Assets/Scripts/View/Venue.cs` | שלוש הזירות: נוף, תאורה, שמיים וצבעים |
-| `Assets/Scripts/View/Screens.cs` | כל מסכי התפריט, הטורניר, ההדרכה והתוצאות |
-| `Assets/Scripts/View/Looks.cs` | אפשרויות השחקן שלך: אילו חלקים לובשים ובאילו צבעים |
-| `Assets/Shaders` | עור, שיער ובד, שמיים, ים, עיר ואפקטים |
-| `Assets/Tests` | בדיקות אוטומטיות (Test Runner) |
-| `Tools/mac` | בנייה, חתימה ואריזה של גרסת ה־Mac |
+| `Assets/Scripts/Sim` | Ball, rules, scoring, movement and opponents. Independent of the scene |
+| `Assets/Scripts/View` | Characters, camera, input, screens and sound |
+| `Assets/Editor/ProjectSetup.cs` | Builds the scene and materials. The `Padel` menu in the editor |
+| `Assets/Scripts/View/Venue.cs` | The three venues: scenery, lighting, sky and colors |
+| `Assets/Scripts/View/Screens.cs` | All menu, tournament, tutorial and results screens |
+| `Assets/Scripts/View/Looks.cs` | The options of your player: which parts are worn and in which colors |
+| `Assets/Shaders` | Skin, hair and cloth, sky, sea, city and effects |
+| `Assets/Tests` | Automated tests (Test Runner) |
+| `Tools/mac` | Building, signing and packing the Mac version |
 
-`Padel > Rebuild scene` יוצר מחדש את הסצנה, החומרים והטקסטורות, ודורס שינויים ידניים בהם.
+`Padel > Rebuild scene` recreates the scene, materials and textures, and overwrites any manual changes to them.
 
-## חוקים
+## Rules
 
-משחק מהיר (ברירת מחדל): ניצחון בשלושה משחקונים, עם שוויון ויתרון. סט מלא: שישה משחקונים, נקודת זהב ב־40:40 ושובר שוויון ב־6:6.
+Quick match (default): first to three games, with deuce and advantage. Full set: six games, a golden point at 40:40 and a tiebreak at 6:6.
 
-קפיצה אחת, משחק מהזכוכית אחרי הרצפה, מותר להחזיר דרך הזכוכית שלך, סרב שני, לט כשהסרב נוגע ברשת. כדור שיצא מעל הדופן עדיין במשחק אם אפשר לרוץ דרך הדלת ולהחזיר אותו לפני הקפיצה השנייה.
+One bounce, play off the glass after the floor, returns through your own glass allowed, a second serve, and a let when the serve touches the net. A ball that leaves over the side wall is still in play if you can run through the door and return it before the second bounce.
 
-הקבוצות מחליפות צדדים אחרי כל משחקון אי זוגי, ובשובר שוויון כל שש נקודות. הזירה מסתובבת, כך שהקבוצה שלך תמיד קרובה למצלמה.
+Teams change ends after every odd game, and every six points in a tiebreak. The venue rotates, so your team always stays near the camera.
 
-**אחד על אחד:** אותו מגרש ואותם חוקים. ההגשה באלכסון, והצד מתחלף בכל נקודה.
+**One on one:** the same court and the same rules. The serve is diagonal, and the side changes every point.
 
-## בדיקות ובנייה
+## Testing and building
 
-- `Assets/Tests`: בדיקות כדור, חוקים, כיוון, אימונים, טווח הגעה וקצב פריימים.
-- `Build/Padel.exe -padelShots <תיקייה>`: משחק אוטומטי עם מקלדת, שלטים ומגע וירטואליים, צילומי מסך ודוח `report.txt`.
-- `Build/Padel.exe -padelMotion <תיקייה>`: אותו משחק בכל פעם; מודד החלקת נעליים וקפיצות פתאומיות במפרקים ושומר רצועות תמונות.
-- `Build/Padel.exe -padelDuel <תיקייה> host` ובמקביל `-padelDuel <תיקייה> join`: שני עותקים משחקים זה מול זה. `-padelNet 40,15,0.03` מוסיף השהיה, תנודות ואובדן חבילות. `-padelCode 12345678` קובע את הקוד מראש.
-- `Padel > Build Android APK`: בונה `Build-Android/Padel.apk` (ARM64, לרוחב, Android 8 ומעלה). הכלים (Java, SDK, NDK) בתיקייה `android-tools` ליד הפרויקט. צריך בערך 15 ג׳יגה פנויים בדיסק. ה־APK חתום בחתימת פיתוח: מתאים להתקנה ישירה, לא לחנות.
-- **Android TV:** אותו APK מופיע גם במסך הבית של הטלוויזיה (`Assets/Icons/tv_banner.png`) ומשחקים בו עם שלט משחק. `View/Pads.cs` מתעלם מהתקני מערכת שמציגים את עצמם כשלט, כמו `virtual-search` ב־SHIELD.
+- `Assets/Tests`: tests for the ball, rules, aiming, practice, reach and frame rate.
+- `Build/Padel.exe -padelShots <folder>`: an automated match with virtual keyboard, gamepads and touch, screenshots and a `report.txt` report.
+- `Build/Padel.exe -padelMotion <folder>`: the same match every time. Measures sliding shoes and sudden joint jumps, and saves strips of pictures.
+- `Build/Padel.exe -padelDuel <folder> host` and at the same time `-padelDuel <folder> join`: two copies play against each other. `-padelNet 40,15,0.03` adds delay, jitter and packet loss. `-padelCode 12345678` sets the code in advance.
+- `Padel > Build Android APK`: builds `Build-Android/Padel.apk` (ARM64, landscape, Android 8 and later). The tools (Java, SDK, NDK) go in an `android-tools` folder next to the project. It needs about 15 GB of free disk space. The APK has a development signature: suitable for direct installation, not for a store.
+- **Android TV:** the same APK also appears on the TV home screen (`Assets/Icons/tv_banner.png`) and is played with a gamepad. `View/Pads.cs` ignores system devices that present themselves as a gamepad, such as `virtual-search` on SHIELD.
 
-## קרדיטים
+## Credits
 
-התנועה מבוססת על 100STYLE (Mason, Starke, Komura 2022, רישיון CC BY 4.0) והראשים על ICT-FaceKit (USC, רישיון MIT). הגופנים הם Inter ו־Noto Sans Hebrew (רישיון OFL 1.1). המוזיקה והצלילים נוצרו עבור המשחק. הקרדיט מופיע במסך הקרדיטים, וצריך להישאר שם.
+Motion is based on 100STYLE (Mason, Starke, Komura 2022, CC BY 4.0) and the heads on ICT-FaceKit (USC, MIT). The fonts are Inter and Noto Sans Hebrew (OFL 1.1). Music and sound were created for the game. The credit appears on the credits screen and must stay there.
 
-## לוב, חלוקת כדורים ומגע
+## Lobs, ball sharing and touch
 
-- כששני היריבים ברשת, חבטה רגילה בלי כיוון היא לוב. כיוון עם החצים או המוט משאיר חבטה רגילה. גם השותף והיריבים עושים לוב במצב הזה.
-- היריבים מכוונים יותר כדורים לשחקן שלך, וכדור שבינך לבין השותף הוא שלך.
-- במסך מגע: תפריט גדול בשני טורים, כפתור חזרה, וכפתור אחד עם מחבט לשלוש המכות. טבעת סביב הכפתור נצבעת בירוק כשצריך לשחרר.
+- When both opponents are at the net, a regular shot with no direction becomes a lob. Aiming with the arrows or stick keeps it a regular shot. Your partner and the opponents lob in this situation too.
+- Opponents aim more balls at your player, and a ball between you and your partner is yours.
+- On touch screens there is a large two-column menu, a back button, and one racket button for the three shots. The ring around the button turns green when it is time to release.

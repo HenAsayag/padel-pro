@@ -1,19 +1,5 @@
 PADEL PRO - MAC
 
-HEBREW
-
-1. לחיצה כפולה על קובץ ה-ZIP, ואז לגרור את "Padel Pro" לתיקיית Applications.
-2. לפתוח את המשחק בלחיצה כפולה. בפעם הראשונה ה-Mac יחסום אותו, כי הוא לא הגיע מה-App Store. ללחוץ Done.
-3. לפתוח System Settings > Privacy & Security, לגלול למטה, ללחוץ Open Anyway ליד "Padel Pro" ולאשר בסיסמה של ה-Mac.
-4. מעכשיו הוא נפתח רגיל.
-
-משחק ברשת: Windows, ‏Mac, ‏Android ודפדפן משחקים יחד, ושני הצדדים צריכים גרסה 1.11. אחד לוחץ Friends > Create a game ומוסר את הקוד או את הקישור. השני לוחץ Friends > Join with a code, או פותח את הקישור בדפדפן.
-מכה רכה: להחזיק R1 בשלט או F במקלדת, להזיז את המטרה, לשחרר.
-מכות מיוחדות: בתפריט Skills משיגים אותן בכוכבים שצוברים במשחק ולומדים את הטכניקה. אין להן כפתור: הן יוצאות לבד מהחבטה הרגילה כשהכדור והכיוון מתאימים, למשל דרך הקיר כשמכוונים אחורה.
-אם ה-Mac שואל על Local Network אפשר לאשר. למשחק בין שני בתים זה לא חובה.
-
-ENGLISH
-
 1. Double-click the ZIP file, then drag "Padel Pro" to Applications.
 2. Double-click the game. The first time, the Mac blocks it because it does not come from the App Store. Click Done.
 3. Open System Settings > Privacy & Security, scroll down, click Open Anyway next to "Padel Pro" and confirm with your Mac password.
