@@ -10,12 +10,12 @@ namespace Padel
         /// <summary>0 against each other with computer partners, 1 one against one, 2 together against the computer.</summary>
         public int Mode; public bool Versus => Mode < 2; public bool Solo => Mode == 1;
         /// <summary>Cast: four numbers out of six, the four people and the own players of host (4) and guest (5). Kits and names belong to those numbers.</summary>
-        public int Venue, Speed, Length, Level, Match; public readonly int[] Cast = { 0, 1, 2, 3 }, Kits = new int[6]; public readonly string[] Names = { "", "", "", "", "", "" }; public readonly int[][] Worn = { new int[4], new int[4] };
+        public int Venue, Speed, Length, Level, Match, Manner; public readonly int[] Cast = { 0, 1, 2, 3 }, Kits = new int[6]; public readonly string[] Names = { "", "", "", "", "", "" }; public readonly int[][] Worn = { new int[4], new int[4] };
         public static void Look(Wire w, int[] l) { for (int k = 0; k < 4; k++) w.Small(ref l[k], Looks.Names[k].Length); }
         public int Host => Cast[0]; public int Guest => Cast[Versus ? 2 : 1];
         public void Sync(Wire w)
         {
-            w.Small(ref Mode, 3); w.Small(ref Venue, 3); w.Small(ref Speed, 3); w.Small(ref Length, 3); w.Small(ref Level, 3); w.Short(ref Match); int all = 0;
+            w.Small(ref Mode, 3); w.Small(ref Venue, 3); w.Small(ref Speed, 3); w.Small(ref Length, 3); w.Small(ref Level, 3); w.Small(ref Manner, 2); w.Short(ref Match); int all = 0;
             for (int i = 0; i < 4; i++) { w.Small(ref Cast[i], 6); if ((all & 1 << Cast[i]) != 0) w.Bad = true; all |= 1 << Cast[i]; }
             for (int i = 0; i < 6; i++) { w.Small(ref Kits[i], Profile.KitNames.Length); w.Text(ref Names[i], 12); } foreach (var l in Worn) Look(w, l);
         }
@@ -36,7 +36,7 @@ namespace Padel
 
         void Connect(bool host, string code)
         {
-            code = Link.Clean(code); if (code.Length != 8) { OnlinePage(); return; } Hangup(); joined = playing = matches = 0; roomKnown = lost = false; room = new Room { Mode = Profile.Solo ? 1 : 0, Venue = Profile.Venue, Speed = Profile.Speed, Length = Profile.Length, Level = Profile.Level }; seat = new Seat(); link = NewLink(host, code); link.Got = Parcel; WaitPage();
+            code = Link.Clean(code); if (code.Length != 8) { OnlinePage(); return; } Hangup(); joined = playing = matches = 0; roomKnown = lost = false; room = new Room { Mode = Profile.Solo ? 1 : 0, Venue = Profile.Venue, Speed = Profile.Speed, Length = Profile.Length, Level = Profile.Level, Manner = Mathf.Min(1, Profile.Manner) }; seat = new Seat(); link = NewLink(host, code); link.Got = Parcel; WaitPage();
         }
 #if UNITY_WEBGL && !UNITY_EDITOR
         static Link NewLink(bool host, string code) { Link.Derive = Web.Derive; return new Link(host, code, new Web.Notes(), new Web.Channel()); }
@@ -117,7 +117,7 @@ namespace Padel
             Go(() =>
             {
                 if (link == null) return; FreshFaces(); playing = room.Match; inLobby = lost = false; menu.Close(); saved = null; lesson = -1; cupMatch = champion = cheering = false; bool far = !Hosting && room.Versus; venue.Set(room.Venue); venue.Turn(far);
-                duel = new Duel(Hosting, room.Versus, (uint)Environment.TickCount * 2654435761u, room.Length == 0, room.Length == 2 ? 2 : 1, Skills[room.Level], Kindness[room.Level], Help[room.Level], room.Solo) { Id = (byte)playing, Rate = Profile.Speeds[room.Speed], Send = w => link?.Send(Link.Play, w) };
+                duel = new Duel(Hosting, room.Versus, (uint)Environment.TickCount * 2654435761u, room.Length == 0, room.Length == 2 ? 2 : 1, Skills[room.Level], Kindness[room.Level], Help[room.Level], room.Solo, room.Manner == 1) { Id = (byte)playing, Rate = Profile.Speeds[room.Speed], Send = w => link?.Send(Link.Play, w) };
                 var c = room.Cast; demo = false; sim = duel.Show; Team(sim.Players[0], Hosting ? (int[])c.Clone() : far ? new[] { c[2], c[3], c[0], c[1] } : new[] { c[1], c[0], c[2], c[3] }); for (int k = 0; k < 9; k++) { duel.Core.ContactOffset[k] = sim.ContactOffset[k]; duel.Core.ShoulderOffset[k] = sim.ShoulderOffset[k]; }
                 ran = false; idle = 0; ClearStand(); fx.Stop(); venue.Focus(0); mode = Mode.Intro; introAge = 0; hud.ShowPlay(false); hud.Intro(true, Venue.Names[venue.Now], room.Versus ? $"{room.Names[MyCast]} against {OtherName}" : $"{room.Names[MyCast]} and {OtherName}"); sfx.Music(0); sfx.Sting(0); crowd.React(.5f); sfx.React(.6f);
             });

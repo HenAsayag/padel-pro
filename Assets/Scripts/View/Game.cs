@@ -43,7 +43,7 @@ namespace Padel
         /// <summary>The keys in use, for the row at the lower edge. Orders go to the partner only where there is one that the computer plays.</summary>
         string KeyRow()
         {
-            bool p = padUsed, w = Profile.Web, mate = sim != null && !sim.Solo && sim.Drill == Drill.None && (duel == null || room.Versus); string s = p ? "Stick=Run, aim|A=Hit|Y=Lob|X=Smash" : w ? "Arrows=Run, aim|A=Hit|S=Lob|D=Smash" : "WASD=Run, aim|Space=Hit|L=Lob|K=Smash";
+            if (ByThumb) return "Click=Run there|Swipe=Hit|Curve=Lob|Short, slow=Soft|" + (Profile.Web ? "P=Pause" : "Esc=Pause"); bool p = padUsed, w = Profile.Web, mate = sim != null && !sim.Solo && sim.Drill == Drill.None && (duel == null || room.Versus); string s = p ? "Stick=Run, aim|A=Hit|Y=Lob|X=Smash" : w ? "Arrows=Run, aim|A=Hit|S=Lob|D=Smash" : "WASD=Run, aim|Space=Hit|L=Lob|K=Smash";
             return s + (p ? "|LT=Sprint" : "|Shift=Sprint") + (mate ? p ? "|D-pad=Partner" : "|E Q=Partner" : "") + (p ? "|Start=Pause" : w ? "|P=Pause" : "|Esc=Pause");
         }
 
@@ -89,10 +89,11 @@ namespace Padel
         void EndDrill() { Pause(false); lesson = -1; StopTeaching(); if (saved == null) { ToMenu(); return; } Use(saved); saved = null; sfx.Music(0); hud.Say("Back to the match", "", 1.5f); }
         void Use(MatchSim s) { sim = s; me = s.Players[0]; soft = false; tips = 0; replay.Clear(); hold = 0; star = null; starTime = 0; trail.Clear(); pointAge = 0; swapDue = false; camPos = CamGoal(out camLook); }
 
+        static void Manners(MatchSim s) { s.Coached[0] = Profile.Manner == 1; s.Coached[1] = Profile.Manner > 0; }
         void Build(bool auto, float skill, bool cup = false)
         {
             duel = null; demo = auto; int sets = Profile.Length == 2 && !cup ? 2 : 1; bool coins = placeOf >= 0 && !auto, quick = auto || cup || coins || Profile.Length == 0, solo = Profile.Solo && !auto && !cup; if (coins) sets = 1; sim = new MatchSim(auto ? -1 : 0, seed != 0 ? seed : Environment.TickCount, quick, Drill.None, sets, solo, coins ? Rounds : 3) { Difficulty = skill, TimingHelp = Help[Strength], Forgive = Kindness[Strength], Feel = auto ? default : Club.Feel };
-            Team(auto ? null : sim.Players[0], Lineup(solo));
+            Manners(sim); Team(auto ? null : sim.Players[0], Lineup(solo));
         }
         /// <summary>Puts the four players of the present match on the court. The first one is the person at this computer.</summary>
         void Team(Athlete mine, int[] list)
@@ -125,7 +126,7 @@ namespace Padel
             sim.OnContact += (e, p, v) => { sfx.Contact(e, p, v); if (e == BallEvent.Floor) { fx.Bounce(p, v, venue.Dust); if (!demo && me != null && landing.On) landing.Bounce(p, p.z * me.Forward < 0); } else if (e == BallEvent.Glass && v > 4) fx.Glass(p, v); };
             sim.OnFault += () => { if (!demo) hud.Say("Fault", "Second serve", 1.4f); };
             sim.OnPoint += OnPoint;
-            sim.OnMiss += (p, m) => { if (p == me) hud.Missed(m); };
+            sim.OnMiss += (p, m) => { if (p == me) MissedBall(m); };
             sim.OnDrill += Drilled;
         }
 
@@ -205,7 +206,7 @@ namespace Padel
         {
             var k = Keyboard.current; var pads = Pads.All; var g = pads.Count > 0 ? pads[0] : null; var a = new PlayerInput(); bool start = false, esc = false;
             bool playing = mode == Mode.Play && !paused && !demo; bool tap = Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame; if (tap) { wantTouch = true; if (Application.isMobilePlatform) padUsed = false; if (Profile.Web) Finger(true); } else if (k != null && k.anyKey.wasPressedThisFrame && !Application.isMobilePlatform) { wantTouch = false; if (Profile.Web) Finger(false); }
-            bool was = touch.On; touch.Show(playing && (wantTouch || ByTouch)); if (touch.On != was) { Hints(); if (playing) Card(); } touch.Read(); int nx = 0, ny = 0; bool ok = false;
+            PickHand(k); bool was = touch.On; touch.Plain = ByThumb; if (playing) thumbs.Read(px => touch.On && touch.OnPause(px)); else thumbs.Clear(); touch.Show(playing && (wantTouch || ByTouch)); if (touch.On != was) { Hints(); if (playing) Card(); } touch.Read(); int nx = 0, ny = 0; bool ok = false;
             if (k != null) { start = k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame; esc = k.escapeKey.wasPressedThisFrame || Profile.Web && !menu.Editing && k.pKey.wasPressedThisFrame; ok = start || k.spaceKey.wasPressedThisFrame || Profile.Web && !menu.Editing && k.aKey.wasPressedThisFrame; nx = (k.rightArrowKey.isPressed ? 1 : 0) - (k.leftArrowKey.isPressed ? 1 : 0); ny = (k.upArrowKey.isPressed ? 1 : 0) - (k.downArrowKey.isPressed ? 1 : 0); }
             if (g != null) { var st = g.leftStick.ReadValue(); nx += (g.dpad.right.isPressed || st.x > .6f ? 1 : 0) - (g.dpad.left.isPressed || st.x < -.6f ? 1 : 0); ny += (g.dpad.up.isPressed || st.y > .6f ? 1 : 0) - (g.dpad.down.isPressed || st.y < -.6f ? 1 : 0); start |= g.startButton.wasPressedThisFrame; ok |= g.buttonSouth.wasPressedThisFrame; if (menu.IsOpen) esc |= g.buttonEast.wasPressedThisFrame || paused && g.startButton.wasPressedThisFrame; }
             bool pad = padUsed; if (k != null && k.anyKey.wasPressedThisFrame && !Profile.Tv) pad = false; else if (g != null && (g.leftStick.ReadValue().magnitude > .5f || g.buttonSouth.wasPressedThisFrame || g.startButton.wasPressedThisFrame || g.dpad.IsActuated())) pad = true; if (pad != padUsed) { padUsed = pad; if (pad && Application.isMobilePlatform) wantTouch = false; if (mode == Mode.Play) { Hints(); Card(); } }
@@ -224,20 +225,20 @@ namespace Padel
                 if (Profile.Web) { Button(k.aKey, Ask.Any, ref heldA, ref a); Button(k.sKey, Ask.Lob, ref heldA, ref a); Button(k.dKey, Ask.Smash, ref heldA, ref a); }
                 Button(k.spaceKey, Ask.Any, ref heldA, ref a); Button(k.lKey, Ask.Lob, ref heldA, ref a); Button(k.kKey, Ask.Smash, ref heldA, ref a); a.ResetAim |= k.cKey.wasPressedThisFrame; Button(k.fKey, Ask.Drop, ref heldA, ref a);
             }
-            if (!touch.On && !Application.isMobilePlatform && Mouse.current != null) Button(Mouse.current.rightButton, Ask.Drop, ref heldA, ref a);
+            if (!touch.On && !Swiping && !Application.isMobilePlatform && Mouse.current != null) Button(Mouse.current.rightButton, Ask.Drop, ref heldA, ref a);
             if (heldA != null && !heldA.isPressed) { a.Release = true; heldA = null; }
-            if (replay.Playing) { if (a.Press || start || touch.Tap) replay.Stop(); return; }
-            if (showing > 0) { if (!a.Press) { Show(); touch.Animate(false, me.Preparing ? me.Charge : 0, Time.deltaTime); return; } a.Press = false; a.Cancel = true; heldA = null; YourTurn(); }      // a shot button skips the example
+            if (replay.Playing) { if (a.Press || start || touch.Tap || ByThumb && thumbs.Began) replay.Stop(); thumbs.Clear(); return; }
+            if (showing > 0) { a.Press |= ByThumb && thumbs.Began; thumbs.Clear(); if (!a.Press) { Show(); touch.Animate(false, me.Preparing ? me.Charge : 0, Time.deltaTime); return; } a.Press = false; a.Cancel = true; heldA = null; YourTurn(); }      // a shot button skips the example
             Vector2 t = Vector2.zero;
             if (k != null)
             {   // keys: WASD is the running hand, arrows only slide the aim, so a short tap makes a small change. In a browser the arrows do both
                 if (!Profile.Web) { if (k.aKey.isPressed) left.x--; if (k.dKey.isPressed) left.x++; if (k.sKey.isPressed) left.y--; if (k.wKey.isPressed) left.y++; }
                 if (k.leftArrowKey.isPressed) t.x--; if (k.rightArrowKey.isPressed) t.x++; if (k.downArrowKey.isPressed) t.y--; if (k.upArrowKey.isPressed) t.y++;
             }
-            runs = left; Hands(left, right, t, ref a); Auto(ref a);
-            a.Sprint = k != null && (k.leftShiftKey.isPressed || k.rightShiftKey.isPressed) || g != null && g.leftTrigger.ReadValue() > .4f || touch.On && touch.Move.magnitude > .97f;
+            runs = left; bool swiping = Swiping; if (swiping) Swipes(ref a); else { Hands(left, right, t, ref a); Auto(ref a); }
+            a.Sprint = !swiping && (k != null && (k.leftShiftKey.isPressed || k.rightShiftKey.isPressed) || g != null && g.leftTrigger.ReadValue() > .4f || touch.On && touch.Move.magnitude > .97f);
             int order = k != null && k.eKey.wasPressedThisFrame || g != null && g.dpad.up.wasPressedThisFrame ? 1 : k != null && k.qKey.wasPressedThisFrame || g != null && g.dpad.down.wasPressedThisFrame ? -1 : 0;
-            bool over = sim.Phase == Phase.Rally && sim.Drill == Drill.None && me.Plan.Valid && sim.NetTaken(me.Team); touch.Coming = Coming(); SmashNow(); touch.Animate(over, me.Preparing ? me.Charge : 0, Time.deltaTime); if (over && !told && tips < 4) { tips++; if (sim.Solo) hud.Chip(touch.On ? "At the net: lob, drag up" : padUsed ? "At the net: lob (Y)" : Profile.Web ? "At the net: lob (S)" : "At the net: lob (L)"); else hud.Chip(touch.On ? "Both at the net: lob, drag up" : padUsed ? "Both at the net: lob (Y)" : Profile.Web ? "Both at the net: lob (S)" : "Both at the net: lob (L)"); } told = over;
+            bool over = sim.Phase == Phase.Rally && sim.Drill == Drill.None && me.Plan.Valid && sim.NetTaken(me.Team); touch.Coming = Coming(); if (!swiping) SmashNow(); touch.Animate(over, me.Preparing ? me.Charge : 0, Time.deltaTime); if (over && !told && tips < 4 && !swiping) { tips++; if (sim.Solo) hud.Chip(touch.On ? "At the net: lob, drag up" : padUsed ? "At the net: lob (Y)" : Profile.Web ? "At the net: lob (S)" : "At the net: lob (L)"); else hud.Chip(touch.On ? "Both at the net: lob, drag up" : padUsed ? "Both at the net: lob (Y)" : Profile.Web ? "Both at the net: lob (S)" : "Both at the net: lob (L)"); } told = over;
             if (sim.Solo || duel != null && !room.Versus) order = 0; if (order != 0 && sim.Drill == Drill.None) { if (duel == null) sim.Order(0, order); hud.Chip(order > 0 ? "Partner goes to the net" : "Partner stays back"); }
             a.Move = Vector2.ClampMagnitude(a.Move, 1); if (duel != null) { if (duel.Running && !ran) a = new PlayerInput { Cancel = true }; ran = duel.Running; duel.Input(a, order); return; } sim.Feed(0, a);
 
@@ -256,7 +257,7 @@ namespace Padel
 
         void LateUpdate()
         {
-            TitleStep(Profile.Step); if (!ready) return; float dt = Time.deltaTime;
+            TitleStep(Profile.Step); if (!ready) return; if (paused || busy || replay.Playing || !Swiping) Unmark(); float dt = Time.deltaTime;
             crowd.Tick(dt, cam); sfx.Tick(dt, sim.Phase == Phase.Rally, mode != Mode.Play && mode != Mode.Intro);
             if (replay.Playing) { ShowReplay(dt); return; }
             if (paused) return; ShowPower(dt); if (mode == Mode.Intro) IntroStep(dt); float body = dt * Rate * tension; flash -= dt; bool calm = sim.Phase == Phase.PreServe || sim.Phase == Phase.PointOver || sim.Phase == Phase.MatchOver; if (duel != null && !duel.Running && sim.Phase != Phase.PreServe && sim.Phase != Phase.MatchOver) body = 0;
@@ -275,9 +276,9 @@ namespace Padel
 
             bool live = sim.Phase == Phase.Rally && !demo; var plan = me != null ? me.Plan : default;
             if (me != null) landing.Step(live, sim.Landing, sim.LandsIn, sim.Landing.z * me.Forward < 0, dt * Rate);
-            spot.gameObject.SetActive(live && plan.Valid && me.Swing == Swing.None);
-            ShowAim(dt); if (plan.Valid) spot.position = new Vector3(plan.Stand.x, .014f, plan.Stand.z);
-            ShowSoft(dt); if (live) SkillTip();
+            bool swiping = Swiping && !busy; spot.gameObject.SetActive(live && plan.Valid && me.Swing == Swing.None && !swiping);
+            if (swiping) ShowSwipe(dt); else ShowAim(dt); if (plan.Valid) spot.position = new Vector3(plan.Stand.x, .014f, plan.Stand.z);
+            if (!swiping) ShowSoft(dt); if (live) SkillTip();
             bool goalOn = sim.Drill == Drill.Targets && !demo && sim.Phase == Phase.Rally; target.gameObject.SetActive(goalOn); if (goalOn) { target.position = new Vector3(sim.Target.x, .02f, sim.Target.z); target.localScale = Vector3.one * (1 + .04f * Mathf.Sin(Time.time * 6)); }
 
             if (titleOn) { closeUp.enabled = false; target.gameObject.SetActive(false); return; } if (mode == Mode.Menu || mode == Mode.Results) { Stage(dt); closeUp.enabled = Time.frameCount < 6; target.gameObject.SetActive(false); return; } if (mode == Mode.Intro) return; cam.fieldOfView = view;
