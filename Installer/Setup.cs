@@ -36,7 +36,7 @@ static class App
         {   // a program cannot delete itself: go on from a copy in the temporary folder
             string copy = Path.Combine(Path.GetTempPath(), "PadelPro-uninstall-" + Guid.NewGuid().ToString("N") + ".exe"); File.Copy(Application.ExecutablePath, copy); Process.Start(new ProcessStartInfo(copy, (silent ? "/S " : "") + "\"/D=" + here.TrimEnd('\\') + "\"") { UseShellExecute = false }); return 0;
         }
-        if (!File.Exists(Path.Combine(here, List))) { if (!silent) MessageBox.Show("המשחק לא נמצא בתיקייה הזאת.", Name, MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1, Window.Rtl); return 2; }
+        if (!File.Exists(Path.Combine(here, List))) { if (!silent) MessageBox.Show("The game was not found in this folder.", Name, MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1); return 2; }
         if (silent) { try { Remove(here, false, null); return 0; } catch (Exception e) { Console.Error.WriteLine(e.Message); return 1; } }
 #else
         if (silent) { try { Install(folder ?? DefaultFolder, Array.IndexOf(args, "/NOSHORTCUTS") < 0, null); return 0; } catch (Exception e) { File.WriteAllText(Path.Combine(Path.GetTempPath(), "PadelPro-setup-error.txt"), e.ToString()); return 1; } }
@@ -59,8 +59,8 @@ static class App
 
     public static void Install(string folder, bool shortcuts, Action<double, string> tell)
     {
-        folder = Path.GetFullPath(folder); if (Running(folder)) throw new IOException("המשחק פתוח. סגרו אותו ונסו שוב."); long total = Size();
-        var drive = new DriveInfo(Path.GetPathRoot(folder)); if (drive.AvailableFreeSpace < total + 200L * 1048576) throw new IOException("אין מספיק מקום בכונן " + drive.Name + " צריך " + (total / 1048576 + 200) + " מגה־בייט פנויים.");
+        folder = Path.GetFullPath(folder); if (Running(folder)) throw new IOException("The game is open. Close it and try again."); long total = Size();
+        var drive = new DriveInfo(Path.GetPathRoot(folder)); if (drive.AvailableFreeSpace < total + 200L * 1048576) throw new IOException("Not enough space on drive " + drive.Name + ". You need " + (total / 1048576 + 200) + " MB free.");
         Directory.CreateDirectory(folder); string root = folder.TrimEnd('\\') + "\\"; var old = new List<string>(); if (File.Exists(root + List)) old.AddRange(File.ReadAllLines(root + List)); var files = new List<string>(); long done = 0; var buffer = new byte[1 << 20];
         // written first, so that an interrupted installation can also be removed
         using (var z = new ZipArchive(Part("game.zip"), ZipArchiveMode.Read))
@@ -68,9 +68,9 @@ static class App
             foreach (var e in z.Entries) if (!e.FullName.EndsWith("/")) files.Add(e.FullName.Replace('/', '\\')); files.Add(Remover); File.WriteAllLines(root + List, files);
             foreach (var e in z.Entries)
             {
-                if (e.FullName.EndsWith("/")) continue; string to = Path.GetFullPath(root + e.FullName); if (!to.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new IOException("קובץ ההתקנה פגום."); Directory.CreateDirectory(Path.GetDirectoryName(to));
+                if (e.FullName.EndsWith("/")) continue; string to = Path.GetFullPath(root + e.FullName); if (!to.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new IOException("The setup file is damaged."); Directory.CreateDirectory(Path.GetDirectoryName(to));
                 using (var a = e.Open()) using (var b = new FileStream(to, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16)) { int n; while ((n = a.Read(buffer, 0, buffer.Length)) > 0) { b.Write(buffer, 0, n); done += n; if (tell != null) tell(done / (double)total, e.Name); } }
-                if (new FileInfo(to).Length != e.Length) throw new IOException("הקובץ " + e.Name + " לא נכתב במלואו.");
+                if (new FileInfo(to).Length != e.Length) throw new IOException("The file " + e.Name + " was not written completely.");
             }
         }
         using (var a = Part("remover")) using (var b = File.Create(root + Remover)) a.CopyTo(b);
@@ -97,7 +97,7 @@ static class App
     }
     public static void Remove(string folder, bool saves, Action<double, string> tell)
     {
-        folder = Path.GetFullPath(folder); if (Running(folder)) throw new IOException("המשחק פתוח. סגרו אותו ונסו שוב."); string root = folder.TrimEnd('\\') + "\\"; var files = File.ReadAllLines(root + List); Thread.Sleep(400);
+        folder = Path.GetFullPath(folder); if (Running(folder)) throw new IOException("The game is open. Close it and try again."); string root = folder.TrimEnd('\\') + "\\"; var files = File.ReadAllLines(root + List); Thread.Sleep(400);
         for (int i = 0; i < files.Length; i++) { if (files[i].Trim().Length > 0) Drop(root, files[i]); if (tell != null) tell((i + 1.0) / files.Length, Path.GetFileName(files[i])); }
         File.Delete(root + List); foreach (var s in new[] { Desktop, StartMenu }) if (File.Exists(s)) File.Delete(s); if (Directory.GetFileSystemEntries(folder).Length == 0) Directory.Delete(folder);
         Registry.CurrentUser.DeleteSubKeyTree(Key, false); if (saves) Registry.CurrentUser.DeleteSubKeyTree(Saves, false);
@@ -106,7 +106,6 @@ static class App
 
 class Window : Form
 {
-    public const MessageBoxOptions Rtl = MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign;
     static readonly Color Ink = Color.FromArgb(9, 14, 25), Panel_ = Color.FromArgb(24, 34, 52), Lime = Color.FromArgb(214, 242, 46), Soft = Color.FromArgb(178, 196, 219);
     public bool Done; bool busy; readonly Label title, text; readonly TextBox path; readonly Button browse, go, quit; readonly CheckBox tick; readonly Bar bar; string folder;
 
@@ -114,24 +113,24 @@ class Window : Form
     {
         folder = at; AutoScaleDimensions = new SizeF(96, 96); AutoScaleMode = AutoScaleMode.Dpi; ClientSize = new Size(860, 500); FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen; BackColor = Ink; ForeColor = Color.White; Font = new Font("Segoe UI", 11); Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         var pic = new PictureBox { Bounds = new Rectangle(0, 0, 360, 500), SizeMode = PictureBoxSizeMode.Zoom, Image = App.Picture("side.jpg"), BackColor = Panel_ }; Controls.Add(pic);
-        title = Say("", 24, FontStyle.Bold, Color.White, 44, 52); text = Say("", 11, FontStyle.Regular, Soft, 104, 92); path = new TextBox { Bounds = new Rectangle(500, 232, 316, 30), BackColor = Panel_, ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle, RightToLeft = RightToLeft.No, Text = at, AccessibleName = "תיקיית ההתקנה" }; Controls.Add(path);
-        browse = Push("שינוי", 404, 231, 86, 31, Panel_, Color.White); browse.Click += (s, e) => { using (var d = new FolderBrowserDialog { Description = "איפה להתקין את המשחק?" }) if (d.ShowDialog(this) == DialogResult.OK) path.Text = d.SelectedPath.TrimEnd('\\').EndsWith(App.Name, StringComparison.OrdinalIgnoreCase) ? d.SelectedPath : Path.Combine(d.SelectedPath, App.Name); };
-        tick = new CheckBox { Bounds = new Rectangle(404, 276, 412, 32), RightToLeft = RightToLeft.Yes, ForeColor = Color.White, FlatStyle = FlatStyle.Flat }; Controls.Add(tick);
+        title = Say("", 24, FontStyle.Bold, Color.White, 44, 52); text = Say("", 11, FontStyle.Regular, Soft, 104, 92); path = new TextBox { Bounds = new Rectangle(404, 232, 316, 30), BackColor = Panel_, ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle, Text = at, AccessibleName = "Installation folder" }; Controls.Add(path);
+        browse = Push("Change", 730, 231, 86, 31, Panel_, Color.White); browse.Click += (s, e) => { using (var d = new FolderBrowserDialog { Description = "Where should the game be installed?" }) if (d.ShowDialog(this) == DialogResult.OK) path.Text = d.SelectedPath.TrimEnd('\\').EndsWith(App.Name, StringComparison.OrdinalIgnoreCase) ? d.SelectedPath : Path.Combine(d.SelectedPath, App.Name); };
+        tick = new CheckBox { Bounds = new Rectangle(404, 276, 412, 32), ForeColor = Color.White, FlatStyle = FlatStyle.Flat }; Controls.Add(tick);
         bar = new Bar { Bounds = new Rectangle(404, 330, 412, 10), Visible = false }; Controls.Add(bar);
-        go = Push("", 610, 412, 206, 48, Lime, Ink); go.Font = new Font("Segoe UI", 13, FontStyle.Bold); quit = Push("ביטול", 484, 412, 112, 48, Panel_, Color.White); quit.Click += (s, e) => Close(); AcceptButton = go; CancelButton = quit; FormClosing += (s, e) => { if (busy) e.Cancel = true; };
+        go = Push("", 610, 412, 206, 48, Lime, Ink); go.Font = new Font("Segoe UI", 13, FontStyle.Bold); quit = Push("Cancel", 484, 412, 112, 48, Panel_, Color.White); quit.Click += (s, e) => Close(); AcceptButton = go; CancelButton = quit; FormClosing += (s, e) => { if (busy) e.Cancel = true; };
 #if UNINSTALL
-        Text = "הסרת Padel Pro"; title.Text = "הסרת המשחק"; text.Text = "המשחק יוסר מהתיקייה הבאה. קבצים אחרים שנמצאים בה לא יימחקו."; path.ReadOnly = true; browse.Visible = false; path.Bounds = new Rectangle(404, 232, 412, 30); tick.Text = "למחוק גם שמות, הגדרות ושיאים"; go.Text = "הסרה"; go.Click += (s, e) => Work("מסירים…", tell => App.Remove(folder, saves, tell), "המשחק הוסר", "תודה ששיחקתם.");
+        Text = "Remove Padel Pro"; title.Text = "Remove the game"; text.Text = "The game will be removed from this folder. Other files in it will not be deleted."; path.ReadOnly = true; browse.Visible = false; path.Bounds = new Rectangle(404, 232, 412, 30); tick.Text = "Also delete names, settings and records"; go.Text = "Remove"; go.Click += (s, e) => Work("Removing…", tell => App.Remove(folder, saves, tell), "The game was removed", "Thank you for playing.");
 #else
-        bool again = App.Existing() != null; Text = "התקנת Padel Pro"; title.Text = again ? "עדכון Padel Pro" : "התקנת Padel Pro"; text.Text = (again ? "המשחק כבר מותקן. ההתקנה תעדכן אותו, והשיאים וההגדרות יישמרו." : "משחק פאדל זוגות: משחק מהיר, טורניר, אימונים ושלוש זירות.") + "\nגרסה " + App.Version + ", כ־" + App.Size() / 1048576 + " מגה־בייט. לא דרושה הרשאת מנהל."; tick.Text = "קיצור דרך בשולחן העבודה"; tick.Checked = true; go.Text = again ? "עדכון" : "התקנה"; go.Click += (s, e) => { if (Done) { Process.Start(new ProcessStartInfo(Path.Combine(folder, App.Exe)) { WorkingDirectory = folder }); Close(); } else Work("מתקינים…", tell => App.Install(folder, saves, tell), "המשחק מותקן", "אפשר להתחיל לשחק. קיצור הדרך נמצא גם בתפריט התחל."); };
+        bool again = App.Existing() != null; Text = "Install Padel Pro"; title.Text = again ? "Update Padel Pro" : "Install Padel Pro"; text.Text = (again ? "The game is already installed. Setup will update it and keep your records and settings." : "A doubles padel game: quick match, tournament, practice and three venues.") + "\nVersion " + App.Version + ", about " + App.Size() / 1048576 + " MB. No administrator rights needed."; tick.Text = "Desktop shortcut"; tick.Checked = true; go.Text = again ? "Update" : "Install"; go.Click += (s, e) => { if (Done) { Process.Start(new ProcessStartInfo(Path.Combine(folder, App.Exe)) { WorkingDirectory = folder }); Close(); } else Work("Installing…", tell => App.Install(folder, saves, tell), "The game is installed", "You can start playing. There is also a shortcut in the Start menu."); };
 #endif
     }
     bool saves;
-    Label Say(string s, float size, FontStyle f, Color c, int y, int h) { var l = new Label { Text = s, Font = new Font("Segoe UI", size, f), ForeColor = c, Bounds = new Rectangle(394, y, 426, h), RightToLeft = RightToLeft.Yes, UseMnemonic = false }; Controls.Add(l); return l; }
+    Label Say(string s, float size, FontStyle f, Color c, int y, int h) { var l = new Label { Text = s, Font = new Font("Segoe UI", size, f), ForeColor = c, Bounds = new Rectangle(394, y, 426, h), UseMnemonic = false }; Controls.Add(l); return l; }
     Button Push(string s, int x, int y, int w, int h, Color back, Color ink) { var b = new Button { Text = s, Bounds = new Rectangle(x, y, w, h), BackColor = back, ForeColor = ink, FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, UseVisualStyleBackColor = false }; b.FlatAppearance.BorderSize = 0; Controls.Add(b); return b; }
 
     void Work(string head, Action<Action<double, string>> job, string end, string after)
     {
-        if (busy) return; if (Done) { Close(); return; } try { folder = Path.GetFullPath(path.Text.Trim()); } catch { MessageBox.Show(this, "הנתיב לא תקין.", App.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1, Rtl); return; }
+        if (busy) return; if (Done) { Close(); return; } try { folder = Path.GetFullPath(path.Text.Trim()); } catch { MessageBox.Show(this, "The path is not valid.", App.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1); return; }
         busy = true; saves = tick.Checked; string t0 = title.Text, x0 = text.Text, g0 = go.Text; title.Text = head; go.Enabled = quit.Enabled = browse.Enabled = path.Enabled = tick.Enabled = false; bar.Visible = true; bar.Value = 0; int last = -1;
         var th = new Thread(() =>
         {
@@ -139,12 +138,12 @@ class Window : Form
             BeginInvoke((Action)(() =>
             {
                 busy = false; quit.Enabled = go.Enabled = true;
-                if (bad != null) { title.Text = t0; text.Text = x0; go.Text = g0; bar.Visible = false; browse.Enabled = path.Enabled = tick.Enabled = true; MessageBox.Show(this, bad is UnauthorizedAccessException ? "אין הרשאה לכתוב בתיקייה הזאת. בחרו תיקייה אחרת." : bad.Message, App.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1, Rtl); return; }
+                if (bad != null) { title.Text = t0; text.Text = x0; go.Text = g0; bar.Visible = false; browse.Enabled = path.Enabled = tick.Enabled = true; MessageBox.Show(this, bad is UnauthorizedAccessException ? "No permission to write to this folder. Choose another folder." : bad.Message, App.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1); return; }
                 Done = true; bar.Value = 1; title.Text = end; text.Text = after; path.Visible = browse.Visible = tick.Visible = false;
 #if UNINSTALL
-                go.Text = "סיום"; quit.Visible = false;
+                go.Text = "Finish"; quit.Visible = false;
 #else
-                go.Text = "לשחק עכשיו"; quit.Text = "סגירה";
+                go.Text = "Play now"; quit.Text = "Close";
 #endif
             }));
         }) { IsBackground = true }; th.Start();
