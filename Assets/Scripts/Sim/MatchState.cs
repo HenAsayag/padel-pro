@@ -53,7 +53,7 @@ namespace Padel
         }
         void Sync(Wire w, Athlete p)
         {
-            bool side = p.Side > 0, valid = p.Plan.Valid, no = false; Flags(w, ref p.Human, ref p.AutoMove, ref p.SwingHit, ref p.Running, ref p.Preparing, ref p.chance, ref p.asked, ref p.wrong); Flags(w, ref p.yours, ref p.Sprinting, ref no, ref side, ref valid, ref p.Plan.Reachable, ref p.Plan.Glass, ref p.Plan.Out); p.Side = side ? 1 : -1;
+            bool side = p.Side > 0, valid = p.Plan.Valid; Flags(w, ref p.Human, ref p.AutoMove, ref p.SwingHit, ref p.Running, ref p.Preparing, ref p.chance, ref p.asked, ref p.wrong); Flags(w, ref p.yours, ref p.Sprinting, ref p.Full, ref side, ref valid, ref p.Plan.Reachable, ref p.Plan.Glass, ref p.Plan.Out); p.Side = side ? 1 : -1;
             w.Flat(ref p.Pos); w.Flat(ref p.Velocity); w.Float(ref p.Yaw); w.Float(ref p.turn); w.Float(ref p.SwingTime); w.Float(ref p.rate); w.Float(ref p.wait); w.Float(ref p.Prep);
             int sw = (int)p.Swing, ps = (int)p.PrepSwing, st = (int)p.shot, ask = (int)p.Ask; w.Small(ref sw, 10); w.Small(ref ps, 10); w.Small(ref st, 13); w.Small(ref ask, 11); int back = (p.Turned ? 1 : 0) | (valid && p.Plan.Turned ? 2 : 0); w.Small(ref back, 4); p.Turned = (back & 1) != 0; p.Swing = (Swing)sw; p.PrepSwing = (Swing)ps; p.shot = (Shot)st; p.Ask = (Ask)ask;
             if (p.Human) { w.Float(ref p.Charge); w.Float(ref p.Over); w.Float(ref p.Pending); w.Float(ref p.Power); w.Vec(ref p.Aim); w.Flat(ref p.AimPoint); w.Float(ref p.Breath); }

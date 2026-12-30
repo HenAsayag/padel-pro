@@ -85,7 +85,7 @@ namespace Padel
         /// <summary>The reason a swing missed, in two words.</summary>
         public void Missed(Miss m)
         {
-            string a = m switch { Miss.TooEarly => "Too early", Miss.TooLate => "Too late", Miss.OutOfReach => "Run to the ball", Miss.WrongShot => "Wrong shot", Miss.NoSwing => "No swing", _ => "" }; if (a.Length > 0) Chip(a);
+            string a = m switch { Miss.TooEarly => "Too early", Miss.TooLate => "Too late", Miss.OutOfReach => "Too far: press earlier", Miss.WrongShot => "Wrong shot", Miss.NoSwing => "No swing", _ => "" }; if (a.Length > 0) Chip(a);
         }
         public void DrillCard(string name, string text, string score) { if (drillName.text != name) cardShow = 0; Ui.Put(drillName, name); Ui.Put(drillText, text); Ui.Put(drillScore, score); drill.sizeDelta = new Vector2(Wide, 76 + drillText.preferredHeight); }      // as high as its text
 

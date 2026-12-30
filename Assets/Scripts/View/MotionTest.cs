@@ -11,7 +11,7 @@ namespace Padel
         int seed;
         System.Collections.IEnumerator Motion(string dir, int frames = 3000)
         {
-            Directory.CreateDirectory(dir); while (!ready) yield return null; seed = 4711; Random.InitState(7); Time.captureDeltaTime = 1 / 60f; Build(true, .7f); yield return null;
+            Directory.CreateDirectory(dir); while (!ready) yield return null; seed = 4711; Random.InitState(7); Time.captureDeltaTime = 1 / 60f; StopCameraWork(); ClearStand(); shot = 0; menu.Close(); titleOn = false; if (titleCanvas) titleCanvas.enabled = false; Build(true, .7f); yield return null;
             const int W = 300, H = 380, Cols = 8, Rows = 3; var rt = new RenderTexture(W, H, 24) { antiAliasing = 4 }; var lab = new GameObject("Motion camera").AddComponent<Camera>(); lab.CopyFrom(cam); lab.targetTexture = rt; lab.fieldOfView = 34; lab.rect = new Rect(0, 0, 1, 1); lab.depth = -5;
             var j = new Transform[4][]; var rest = new float[4][]; var pos = new Vector3[4, 2]; var rot = new Quaternion[4, 13]; var spin = new Vector3[4, 13]; for (int i = 0; i < 4; i++) { j[i] = new Transform[13]; rest[i] = new float[2]; views[i].Probe(j[i], rest[i]); }
             var slides = new List<float>(); var fastSlides = new List<float>(); var jumps = new List<float>(); var weight = new List<float>(); int all = 0, under = 0; int pops = 0; var bare = new Vector3[4, 2]; string ended = "full"; var log = new System.Text.StringBuilder(); var feetLog = new System.Text.StringBuilder("f,p,k,y,slide,v,run,rawy,raw\n"); var sheet = new Texture2D(W * Cols, H * Rows, TextureFormat.RGB24, false); int tile = 0, page = 0; var mine = sim;

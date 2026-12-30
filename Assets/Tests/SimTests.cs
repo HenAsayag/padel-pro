@@ -174,8 +174,19 @@ public class SimTests
         }
         Assert.Greater(balls, 20); return back / (float)balls;
     }
-    /// <summary>Nobody runs for the person: who stays where he is loses most of the balls, who runs keeps most of them.</summary>
-    [TestCase(.85f, .65f)] [TestCase(.55f, .5f)] [TestCase(.4f, .45f)] public void ThePersonHasToRun(float forgive, float most) { float run = Returns(true, forgive), stay = Returns(false, forgive); Assert.Greater(run, .75f); Assert.Less(stay, most); Assert.Greater(run - stay, .3f); }
+    /// <summary>The shot button also runs: who only presses, without a hand on the stick, still gets most balls back. Running early on top of that is worth a little more.</summary>
+    [TestCase(.85f)] [TestCase(.55f)] [TestCase(.4f)] public void APressRunsToTheBall(float forgive) { float both = Returns(true, forgive), press = Returns(false, forgive); Assert.Greater(both, .75f, $"both {both}"); Assert.Greater(press, .6f, $"press {press}"); Assert.Greater(both, press - .05f, $"{both} {press}"); }
+    /// <summary>Without a button and without a stick nobody moves the person during a rally.</summary>
+    [Test] public void WithoutAPressNobodyRuns()
+    {
+        var m = new MatchSim(0, 4, true) { Difficulty = .5f, Forgive = .85f }; var p = m.Players[0]; int steps = 0; for (int k = 0; k < 60 * 60; k++) { bool mine = m.Phase == Phase.Rally && m.HitTeam == 1 && p.Swing == Swing.None && p.Velocity.magnitude < .01f; var was = p.Pos; m.Feed(0, new PlayerInput { Press = m.Phase == Phase.PreServe && k % 60 == 0, Release = k % 60 == 25 }); m.Tick(1 / 60f); if (mine && !p.Armed && m.Phase == Phase.Rally && Vector3.Distance(p.Pos, m.Players[1].Pos) > 1.2f) { steps++; Assert.Less(Vector3.Distance(was, p.Pos), .02f); } } Assert.Greater(steps, 100);
+    }
+    /// <summary>The smash has its own button. On a ball that is too low for one it becomes a stroke with full force instead of a miss, and the plain button keeps away from it.</summary>
+    [Test] public void TheSmashButtonSmashesWhenItCan()
+    {
+        (int smash, int hits, int balls) Play(Ask ask) { int smash = 0, hits = 0, balls = 0; for (int seed = 1; seed <= 8; seed++) { var m = new MatchSim(0, seed, true) { Difficulty = .4f, Forgive = .85f, LobNet = 9 }; var p = m.Players[0]; float down = -1; bool his = false; m.OnHit += (h, s) => { if (his) balls++; if (h == p && his) { hits++; if (s is Shot.Smash or Shot.Kick) smash++; } his = false; }; m.OnPoint += (t, r, g) => { if (his) balls++; his = false; }; for (int k = 0; k < 60 * 90; k++) { if (m.Phase == Phase.Rally && m.HitTeam == 1 && p.Plan.Valid && p.Plan.Reachable) his = true; Person(m, 1 / 60f, ref down, new Vector2(.3f, .2f), ask, .45f); } } return (smash, hits, balls); }
+        var hard = Play(Ask.Smash); var plain = Play(Ask.Any); Assert.Greater(hard.smash, 5, $"{hard} {plain}"); Assert.Greater(hard.hits, hard.balls * .6f, $"{hard} {plain}"); Assert.Less(plain.smash * 3, hard.smash + 3, $"{hard} {plain}");
+    }
     /// <summary>The running hand steers the circle: calmly while running, at once at the right place; let go, it stays; after the own shot it goes home.</summary>
     [Test] public void TheRunningHandSteersTheCircle()
     {
@@ -236,7 +247,7 @@ public class SimTests
         Assert.AreEqual(want, m.Fitting(p, aim, default, all, Ask.Any)); Assert.AreEqual(Ask.Any, m.Fitting(p, aim, default, 0, Ask.Any), "not learned"); Assert.AreEqual(Ask.Any, m.Fitting(p, Vector2.zero, default, all, Ask.Any), "aimed at the middle");
         Assert.AreEqual(want, m.Fitting(p, aim * .7f, default, all, want), "stays a little longer"); Assert.AreEqual(Ask.Any, m.Fitting(p, aim * .3f, default, all, want));
     }
-    /// <summary>There is no smash button: whoever stands under a high ball near the net and presses the normal one smashes it.</summary>
+    /// <summary>In the smash practice every ball is one, so the normal button smashes there as well.</summary>
     [Test] public void TheNormalButtonSmashesAHighBall()
     {
         var m = new MatchSim(0, 3, true, Drill.Smash); int smash = 0, n = 0; m.OnHit += (p, s) => { if (p.Index != 0) return; n++; if (s is Shot.Smash or Shot.Kick) smash++; }; float down = -1; while (m.DrillTries < 20 && m.Time < 300) Person(m, 1 / 60f, ref down, new Vector2(.4f, 0), Ask.Any, .41f); Assert.Greater(n, 10); Assert.GreaterOrEqual(smash, n * .7f, $"{smash} of {n}");

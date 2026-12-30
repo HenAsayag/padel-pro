@@ -32,16 +32,16 @@ namespace Padel
         /// <summary>There is one button for hitting. While it is held the aim and the ball say which learned shot comes out, and the match hears of every change; the power goes on.</summary>
         void Auto(ref PlayerInput q)
         {
-            if (q.Press) { hitting = q.Ask == Ask.Any && sim.Phase == Phase.Rally; coming = Ask.Any; heldFor = nextLook = 0; } if (!hitting) return; heldFor += Time.deltaTime; if (q.Cancel || !q.Press && !me.Preparing && heldFor > .15f) { hitting = false; return; }
+            if (q.Press) { hitting = sim.Phase == Phase.Rally && (q.Ask == Ask.Any || q.Ask == Ask.Smash && sim.Drill is Drill.Smash or Drill.Bandeja or Drill.Bajada or Drill.Por3); coming = Ask.Any; heldFor = nextLook = 0; } if (!hitting) return; heldFor += Time.deltaTime; if (q.Cancel || !q.Press && !me.Preparing && heldFor > .15f) { hitting = false; return; }
             if (q.Press || q.Release || (nextLook -= Time.deltaTime) <= 0)
             {
                 nextLook = .04f; int know = 0; if (sim.Drill == Drill.None) for (int k = 0; k < 3; k++) know |= Usable(k) ? 1 << k : 0; else if (sim.Drill >= Drill.Spin) know = 1 << (sim.Drill - Drill.Spin);
-                var want = sim.Drill switch { Drill.Smash or Drill.Por3 => Ask.Smash, Drill.Bandeja => Ask.Bandeja, Drill.Bajada => Ask.Bajada, _ => sim.Fitting(me, q.Steer ? q.Aim : me.Aim, q.Move, know, coming) };
+                var want = sim.Drill switch { Drill.Smash or Drill.Por3 => Ask.Smash, Drill.Bandeja => Ask.Bandeja, Drill.Bajada => Ask.Bajada, _ => sim.Fitting(me, q.Steer ? q.Aim : me.Aim, runs, know, coming) };
                 if (want != coming && (q.Press || me.Preparing)) { coming = want; q.Press = true; q.Ask = want; if (want >= Ask.Spin) Buzz(14); }
             }
             if (q.Release) hitting = false;
         }
-        bool hitting; Ask coming; float heldFor, nextLook;
+        bool hitting; Vector2 runs; Ask coming; float heldFor, nextLook;
         /// <summary>What the button that is held will give, for the sign on the racket and the word beside the power.</summary>
         Ask Coming()
         {

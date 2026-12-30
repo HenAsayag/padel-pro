@@ -58,7 +58,7 @@ namespace Padel
                 if (finger) Finger(id, TP.Moved, L + new Vector2(0, 1) * far); else InputSystem.QueueStateEvent(pad, new GamepadState { rightStick = new Vector2(0, 1) }.WithButton(GamepadButton.South)); for (int i = 0; i < 14; i++) yield return null; Check(me.Ask == Ask.Any, $"aiming away gives the plain hit back ({me.Ask}, held {me.Preparing})");
                 if (finger) { Finger(id + 1, TP.Ended, touch.Where(Ask.Any)); Finger(id, TP.Ended, L); } else InputSystem.QueueStateEvent(pad, new GamepadState()); yield return null; yield return null;
             }
-            InputSystem.RemoveDevice(pad); Check(touch.WayCount == 2, "touch: lob and soft shot around the racket, nothing else");
+            InputSystem.RemoveDevice(pad); Check(touch.WayCount == 2, "touch: lob and smash around the racket, nothing else");
             Put(file, (bad == 0 ? "ALL CHECKS OK" : bad + " CHECKS FAILED") + notes); Application.Quit();
         }
         static bool Tricky_(Shot s) => s is Shot.Spin or Shot.OwnGlass or Shot.Tween;

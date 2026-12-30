@@ -135,20 +135,20 @@ namespace Padel
             }
             foreach (var s in swaps) if (s.r && s.all != null) { Mine(s.all, s.r.name); Mine(s.few, s.r.name); }
         }
-        /// <summary>Which racket of the shop a player holds, or -1 for the own one of the model.</summary>
-        public static System.Func<int, int> Holds; static readonly Dictionary<(Material, int), Material> painted = new Dictionary<(Material, int), Material>(); readonly Dictionary<Renderer, Material[]> bare = new Dictionary<Renderer, Material[]>();
+        /// <summary>Which racket of the shop a player holds, or -1 when nobody chose one.</summary>
+        public static System.Func<int, int> Holds; MeshFilter held; Dictionary<string, Material> stock;
+        /// <summary>The racket in the hand: the real shape of the chosen model, in place of the simple one that came with the player.</summary>
         void Hand(int player)
         {
-            int k = Holds == null ? -1 : Holds(player); Material Paint(Material m)
+            int k = Holds == null ? -1 : Holds(player); if (k < 0) k = Others[Mathf.Clamp(player, 0, 4)]; if (!Kit.Get(Kit.Shapes[k])) return;
+            if (!held)
             {
-                if (!m || !m.name.Contains("_Racket")) return m; int part = m.name.EndsWith("_Plain") ? 1 : m.name.Contains("_Face") ? 0 : m.name.Contains("_Frame") ? 1 : m.name.Contains("_Grip") ? 2 : m.name.Contains("_EVA") ? 3 : 4; if (part == 4) return m; if (painted.TryGetValue((m, k), out var had) && had) return had;
-                var n = new Material(m) { name = m.name }; string map = n.HasProperty("baseColorTexture") ? "baseColorTexture" : "_BaseMap", ink = n.HasProperty("baseColorFactor") ? "baseColorFactor" : "_BaseColor"; if (part == 0) { n.SetTexture(map, Pics.FaceOf(k)); n.SetColor(ink, Color.white); } else { var c = Menu.Hex(part == 2 ? Pics.Grips[k] : Pics.Frames[k]); if (part == 3) c = Color.Lerp(c, Color.black, .25f); if (n.HasProperty("_Vertex")) n.SetFloat("_Vertex", 0); n.SetColor(ink, c); } painted[(m, k)] = n; return n;
+                stock = new Dictionary<string, Material>(); MeshRenderer model = null; foreach (var r in GetComponentsInChildren<Renderer>(true)) { bool own = false; foreach (var m in r.sharedMaterials) if (m && m.name.Contains("_Racket")) { own = true; foreach (var part in new[] { "Plain", "Face", "Frame", "Grip", "EVA" }) if (m.name.Contains("_" + part)) stock[part] = m; } if (own) r.enabled = false; }
+                if (!stock.ContainsKey("Face")) return; var g = new GameObject("Racket model"); g.layer = gameObject.layer; g.transform.SetParent(Racket, false); held = g.AddComponent<MeshFilter>(); model = g.AddComponent<MeshRenderer>();
             }
-            foreach (var r in GetComponentsInChildren<Renderer>(true))
-            {
-                if (!bare.TryGetValue(r, out var was)) { was = r.sharedMaterials; if (!System.Array.Exists(was, m => m && m.name.Contains("_Racket"))) continue; bare[r] = was; } if (k < 0) { r.sharedMaterials = was; continue; } var now = new Material[was.Length]; for (int i = 0; i < now.Length; i++) now[i] = Paint(was[i]); r.sharedMaterials = now;
-            }
+            Kit.Racket(held, held.GetComponent<MeshRenderer>(), k, stock);
         }
+        static readonly int[] Others = { 1, 4, 7, 0, 3 };
         /// <summary>Recolours the shirt, shorts and skirt. The change is made once per garment texture and kept.</summary>
         public void Dress(int player, int kit, Venue v)
         {
@@ -230,7 +230,7 @@ namespace Padel
         {
             goal = Vector3.Lerp(ha.position, goal, w); float off = 0; if (shown != Gesture.Hips) { var free = Around(goal, w); off = Vector3.Distance(goal, free); goal = free; } Vector3 s = up.position, e = fo.position, h = ha.position; float a = Vector3.Distance(s, e), b = Vector3.Distance(e, h), d = Mathf.Clamp(Vector3.Distance(s, goal), Mathf.Abs(a - b) + .02f, (a + b) * .985f); var dir = (goal - s).normalized;
             var pole = Vector3.ProjectOnPlane(Vector3.Lerp((e - (s + h) * .5f).normalized, elbow.normalized * .6f + Vector3.down * .8f, w) + transform.forward * Mathf.Min(.5f, off * 5), dir).normalized; float c = Mathf.Clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1); var knee = s + dir * (a * c) + pole * (a * Mathf.Sqrt(1 - c * c));
-            up.rotation = Quaternion.FromToRotation(e - s, knee - s) * up.rotation; fo.rotation = Quaternion.FromToRotation(ha.position - fo.position, s + dir * d - fo.position) * fo.rotation;
+            up.rotation = Quaternion.FromToRotation(e - s, knee - s) * up.rotation; Vector3 now = ha.position - fo.position, to = s + dir * d - fo.position; fo.rotation = (shown == Gesture.Wipe ? Quaternion.FromToRotation(transform.forward, to) * Quaternion.FromToRotation(now, transform.forward) : Quaternion.FromToRotation(now, to)) * fo.rotation;      // from hanging down to pointing up there is no single shortest way: go through the front
         }
 
         /// <summary>The whole body leans into a start, a stop and a turn, and stands upright for the stroke.</summary>
@@ -240,6 +240,7 @@ namespace Padel
             float keep = a.Swing != Swing.None && !a.SwingHit ? .12f : 1, x = Mathf.Clamp(l.z * .55f + Mathf.Max(0, v.z - 2.2f) * 1.1f, -9, 10) * keep, z = Mathf.Clamp(-l.x * .6f - v.x * .5f, -11, 11) * keep; float k = 1 - Mathf.Exp(-12 * dt); leanX = Mathf.Lerp(leanX, x, k); leanZ = Mathf.Lerp(leanZ, z, k); return Quaternion.Euler(leanX, 0, leanZ);
         }
 
+        float varyTurn, varyBow, vary;
         public void Render(Athlete a, MatchSim sim, float dt, Vector3 lookAt, bool relaxed, int feeling)
         {
             transform.SetPositionAndRotation(a.ViewPos, Quaternion.Euler(0, a.ViewYaw, 0) * Lean(a, dt)); viewYaw = a.ViewYaw;
@@ -277,7 +278,7 @@ namespace Padel
                 if (gestureTime > length[(int)top] - .12f) gesture = Gesture.None;
             }
             {   // the new movement takes over at once; what the body was doing dies away on top of it
-                bool cut = top != lastTop || top != C.Count && time[(int)top] < lastTopTime - .05f; lastTop = top; lastTopTime = top != C.Count ? time[(int)top] : 0;
+                bool cut = top != lastTop || top != C.Count && time[(int)top] < lastTopTime - .05f; lastTop = top; lastTopTime = top != C.Count ? time[(int)top] : 0; if (cut && a.Swing != Swing.None && a.SwingTime < .1f) { varyTurn = UnityEngine.Random.Range(-7f, 7f); varyBow = UnityEngine.Random.Range(-4f, 5f); }
                 if (top == C.Count) { legKeep = 0; Evaluate(loco); }
                 else
                 {
@@ -294,6 +295,8 @@ namespace Padel
                 Carry(dt, cut, a.Swing != Swing.None ? 19 : top != C.Count ? 14 : 10);
                 // running sideways or back the chest stays open to the ball; breathing is heavier after a long run
                 var to = lookAt - a.ViewPos; float open = top == C.Count && a.Running && !relaxed && tween <= 0 ? Mathf.Clamp(Mathf.DeltaAngle(a.ViewYaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg) * .38f, -32, 32) * moving : 0; twist = Mathf.Lerp(twist, open, 1 - Mathf.Exp(-9 * dt));
+                if (a.Swing != Swing.None && a.Swing != Swing.Tween) { float off = (a.SwingTime - MatchSim.ContactTime[(int)a.Swing]) / .13f; vary = (1 - Mathf.Exp(-off * off)) * Mathf.Clamp01(a.SwingTime / .15f); } else vary = Mathf.MoveTowards(vary, 0, dt * 4);
+                if (vary > 0) spine.rotation = Quaternion.AngleAxis(varyTurn * vary, Vector3.up) * Quaternion.AngleAxis(varyBow * vary, transform.right) * spine.rotation;      // nobody swings twice in exactly the same way; at the ball itself the stroke stays exact
                 tired = Mathf.Clamp01(tired + dt * (speed > 3 ? .16f : -.07f)); breath += dt * Mathf.Lerp(1.7f, 3.9f, tired); float air = Mathf.Sin(breath) * Mathf.Lerp(.5f, 1.5f, tired) * (1 - moving);
                 spine.rotation = Quaternion.AngleAxis(twist, Vector3.up) * Quaternion.AngleAxis(-air, transform.right) * spine.rotation;
             }

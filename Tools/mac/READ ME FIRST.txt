@@ -7,7 +7,8 @@ HEBREW
 3. לפתוח System Settings > Privacy & Security, לגלול למטה, ללחוץ Open Anyway ליד "Padel Pro" ולאשר בסיסמה של ה-Mac.
 4. מעכשיו הוא נפתח רגיל.
 
-משחק ברשת: Windows, ‏Mac, ‏Android ודפדפן משחקים יחד, ושני הצדדים צריכים גרסה 1.11. אחד לוחץ Friends > Create a game ומוסר את הקוד או את הקישור. השני לוחץ Friends > Join with a code, או פותח את הקישור בדפדפן.
+משחק ברשת: Windows, ‏Mac, ‏Android ודפדפן משחקים יחד, ושני הצדדים צריכים גרסה 1.12. אחד לוחץ Friends > Create a game ומוסר את הקוד או את הקישור. השני לוחץ Friends > Join with a code, או פותח את הקישור בדפדפן.
+שלושה כפתורים: חבטה (A בשלט, רווח במקלדת), לוב (Y או L) והנחתה (X או K). כשמחזיקים כפתור השחקן רץ לכדור לבד, והסטיק מכוון.
 מכה רכה: להחזיק R1 בשלט או F במקלדת, להזיז את המטרה, לשחרר.
 מכות מיוחדות: בתפריט Skills משיגים אותן בכוכבים שצוברים במשחק ולומדים את הטכניקה. אין להן כפתור: הן יוצאות לבד מהחבטה הרגילה כשהכדור והכיוון מתאימים, למשל דרך הקיר כשמכוונים אחורה.
 אם ה-Mac שואל על Local Network אפשר לאשר. למשחק בין שני בתים זה לא חובה.
@@ -19,7 +20,8 @@ ENGLISH
 3. Open System Settings > Privacy & Security, scroll down, click Open Anyway next to "Padel Pro" and confirm with your Mac password.
 4. From then on it opens normally.
 
-Playing online: Windows, Mac, Android and the browser play together, and both sides need version 1.11. One player chooses Friends > Create a game and sends the code or the link. The other one chooses Friends > Join with a code, or opens the link in a browser.
+Playing online: Windows, Mac, Android and the browser play together, and both sides need version 1.12. One player chooses Friends > Create a game and sends the code or the link. The other one chooses Friends > Join with a code, or opens the link in a browser.
+Three buttons: hit (A on the controller, Space on the keyboard), lob (Y or L) and smash (X or K). While you hold one, your player runs to the ball and the stick aims.
 Soft shot: hold R1 on the controller or F on the keyboard, move the target, let go.
 Special shots: get them on the Skills page with stars earned by playing, and learn the technique. They have no button: a plain hit becomes one when the ball and your aim fit, for example off your own wall when you aim backwards.
 If the Mac asks about the local network you can allow it. A match between two homes works without it.

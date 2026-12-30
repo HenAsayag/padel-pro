@@ -37,7 +37,8 @@ namespace Padel
             else if (soft && (softAge += dt) > .12f && !(Loading && me.Ask == Ask.Drop)) soft = false;
             if (sim.HitTeam != ballFrom) { ballFrom = sim.HitTeam; if (ballFrom != me.Team) { rightA = false; loose = true; } }      // a new ball: the running hand steers again
             bool loading = a.Press || Loading; var hand = Profile.Web ? left + slide : left; pushed = hand.magnitude > .25f || slide != Vector2.zero ? pushed + dt : 0; float soon = dt * Mathf.Lerp(.45f, 1, pushed / .12f);      // a short tap makes a small change, holding on is quick
-            planted = Stands(loading, serving); if (!planted) a.Move += hand; if (right.magnitude > .25f || !Profile.Web && slide != Vector2.zero) rightA = true;
+            planted = Stands(loading, serving) || loading && sim.Phase == Phase.Rally && (sim.Carries(me) || a.Press && me.Plan.Valid && sim.HitTeam != me.Team);      // the button runs to the ball, so the hand is free for the aim at once
+             if (!planted) a.Move += hand; if (right.magnitude > .25f || !Profile.Web && slide != Vector2.zero) rightA = true;
             if (soft)
             {
                 var v = right.magnitude > .15f ? right : Vector2.zero; float own = planted ? 1 : .4f; if (!rightA && !touch.Soft && left.magnitude > .15f) v += left * own; v += Profile.Web ? slide * own : slide; mark += Vector2.ClampMagnitude(v, 1) * dt * 2.3f; if (touch.Soft) mark += touch.Drag / 150f;
@@ -74,7 +75,13 @@ namespace Padel
             var head = me.ViewPos + Vector3.up * 1.62f; if (gauge.Show <= 0 && gauge.BreathShow <= 0) gauge.Side = me.Plan.Valid && cam.WorldToScreenPoint(me.Plan.Ball).x > cam.WorldToScreenPoint(head).x + Screen.height * .012f ? -1 : 1; gauge.Head = head;
             gauge.Step(true, me, Coming() switch { Ask.Lob => "Lob", Ask.Smash => "Smash", Ask.Bandeja => "Bandeja", Ask.Bajada => "Bajada", Ask.Drop => "Soft", Ask.Spin => "Spin", Ask.Wall => "Wall", Ask.Legs => "Legs", _ => "" }, dt);
         }
-        bool aimTold;
+        bool aimTold, smashTold; int smashTips; float smashLook;
+        /// <summary>A ball that can be smashed: the part of the smash glows, and the first times a line says so.</summary>
+        void SmashNow()
+        {
+            if ((smashLook -= Time.deltaTime) > 0) return; smashLook = .08f; bool now = false; if (sim.Phase == Phase.Rally && sim.HitTeam != me.Team && me.Plan.Valid && me.Swing == Swing.None && !demo) { var q = sim.Intercept(me, Ask.Smash); now = q.Reachable && q.Time - sim.Time < 1.4f; }
+            touch.SmashNow = now; if (now && !smashTold && !me.Armed && smashTips < 4 && sim.Drill == Drill.None) { smashTips++; hud.Chip(Say("High ball: smash ({smash})")); } smashTold = now;
+        }
 
         /// <summary>Draws the mark and tells the player about the right moment.</summary>
         void ShowSoft(float dt)
@@ -88,10 +95,9 @@ namespace Padel
             }
             // both opponents far back: the moment for a soft ball
             float near = 99; if (mine) foreach (var o in sim.Players) if (o.Team != me.Team) near = Mathf.Min(near, Mathf.Abs(o.Pos.z)); bool far = mine && !soft && !me.Armed && near > 5.4f && near < 90;
-            if (far && !farTold && farTips < 4 && sim.Drill == Drill.None) { farTips++; hud.Chip(touch.On ? "They are far back: soft shot, drag down" : padUsed ? "They are far back: soft shot (R1)" : Say("They are far back: soft shot ({softkey})")); } farTold = far;
-            touch.SoftNow = far;
-            // the feet decide: the ring on the own side grows while the player is away from it
-            if (mine) { float d = Flat(me.Pos - me.Plan.Stand); bool there = d < .6f; spotMat.color = there ? new Color(.3f, 1f, .45f, .95f) : new Color(1, 1, 1, .85f); spot.localScale = Vector3.one * (there ? 1 : 1.15f + .18f * Mathf.Sin(Time.time * 11)); bool run = d > 1.3f && sim.Drill == Drill.None; if (run && !runTold && runTips < 3) { runTips++; hud.Chip("Run to the ring"); } runTold = run; }
+            if (far && !farTold && farTips < 4 && sim.Drill == Drill.None) { farTips++; hud.Chip(touch.On ? "They are far back: touch their court" : padUsed ? "They are far back: soft shot (R1)" : Say("They are far back: soft shot ({softkey})")); } farTold = far;
+            // where the feet will stand: a quiet ring that turns green once the player is there
+            if (mine) { float d = Flat(me.Pos - me.Plan.Stand); bool there = d < .6f; spotMat.color = there ? new Color(.3f, 1f, .45f, .85f) : new Color(1, 1, 1, .42f); spot.localScale = Vector3.one; bool run = d > 1.3f && !me.Armed && sim.Drill == Drill.None; if (run && !runTold && runTips < 3) { runTips++; hud.Chip(Say("Hold {hit}: you run to the ball")); } runTold = run; }
         }
 
         /// <summary>A short tap in the hand on phones that can do it.</summary>

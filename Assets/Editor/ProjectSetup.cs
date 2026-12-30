@@ -362,7 +362,7 @@ namespace Padel.EditorTools
                 if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android && !EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android)) throw new System.Exception("cannot switch to Android"); Tools(); mobile = true; Icon(); PhoneIcon(); Rebuild();
                 PlayerSettings.SetApplicationIdentifier(id, "com.padel.prototype"); PlayerSettings.SetScriptingBackend(id, ScriptingImplementation.IL2CPP); PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64; PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)26; PlayerSettings.Android.renderOutsideSafeArea = false;
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation; PlayerSettings.allowedAutorotateToPortrait = PlayerSettings.allowedAutorotateToPortraitUpsideDown = false; PlayerSettings.allowedAutorotateToLandscapeLeft = PlayerSettings.allowedAutorotateToLandscapeRight = true;
-                PlayerSettings.Android.bundleVersionCode = 17; PlayerSettings.Android.forceInternetPermission = true; EditorUserBuildSettings.buildAppBundle = false; Directory.CreateDirectory("Build-Android");
+                PlayerSettings.Android.bundleVersionCode = 18; PlayerSettings.Android.forceInternetPermission = true; EditorUserBuildSettings.buildAppBundle = false; Directory.CreateDirectory("Build-Android");
                 var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = "Build-Android/Padel.apk", target = BuildTarget.Android, targetGroup = BuildTargetGroup.Android }); result = r.summary.result;
                 Debug.Log($"PADEL BUILD ANDROID {result} {r.summary.totalSize / 1048576} MB errors {r.summary.totalErrors}");
             }
@@ -391,7 +391,7 @@ namespace Padel.EditorTools
                 PlayerSettings.SetPlatformIcons(id, kind, all); Debug.Log($"PADEL SETUP icon {kind}: {all.Length} sizes, {(all.Length > 0 ? all[0].maxLayerCount : 0)} layers");
             }
         }
-        const string Number = "1.11.0";      // the version that every build carries
+        const string Number = "1.12.0";      // the version that every build carries
         static void Icon() { PlayerSettings.bundleVersion = Number; var t = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Icon.png"); if (t) PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { t }, IconKind.Any); }
         public static void All() { Rebuild(); BuildWindows(); }
     }

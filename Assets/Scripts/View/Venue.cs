@@ -26,7 +26,7 @@ namespace Padel
             foreach (var r in parts.arena.GetComponentsInChildren<Renderer>()) if (r.name.Contains("Floor")) floor = r; fans = parts.crowd;
         }
 
-        Material Prop(int pattern, float gloss, Color tint, float glow = 4, float sway = 0, bool both = false) { var m = new Material(parts.prop); m.SetFloat("_Pattern", pattern); m.SetFloat("_Gloss", gloss); m.SetColor("_Color", tint); m.SetFloat("_Glow", glow); m.SetFloat("_Sway", sway); m.SetFloat("_Cull", both ? 0 : 2); return m; }
+        public Material Prop(int pattern, float gloss, Color tint, float glow = 4, float sway = 0, bool both = false) { var m = new Material(parts.prop); m.SetFloat("_Pattern", pattern); m.SetFloat("_Gloss", gloss); m.SetColor("_Color", tint); m.SetFloat("_Glow", glow); m.SetFloat("_Sway", sway); m.SetFloat("_Cull", both ? 0 : 2); return m; }
 
         /// <summary>Recolours a texture: pixels around the source hue take the new hue.</summary>
         public RenderTexture Hue(Texture src, float from, float width, float hue, float sat, float val)
@@ -38,11 +38,20 @@ namespace Padel
         public void Set(int k)
         {
             if (k == now) return; now = k; for (int i = 0; i < 3; i++) if (roots[i]) roots[i].SetActive(i == k);
-            if (!roots[k]) { roots[k] = new GameObject("Venue " + k); roots[k].transform.SetParent(transform, false); if (k == Arena) BuildArena(roots[k].transform); else if (k == Roof) BuildRoof(roots[k].transform); else BuildBeach(roots[k].transform); Life.Fill(roots[k].transform, k, parts.fx); }
+            if (!roots[k]) { roots[k] = new GameObject("Venue " + k); roots[k].transform.SetParent(transform, false); if (k == Arena) BuildArena(roots[k].transform); else if (k == Roof) BuildRoof(roots[k].transform); else BuildBeach(roots[k].transform); Beside(roots[k].transform); Life.Fill(roots[k].transform, k, parts.fx); }
             floor.enabled = k == Arena; Look(k); Turn(turned);
             if (turfMat) { if (k > 0 && !turfs[k]) turfs[k] = k == Roof ? Hue(turfTex, .60f, .14f, .70f, .50f, .80f) : Hue(turfTex, .60f, .14f, .045f, .66f, 1.0f); turfMat.SetTexture("baseColorTexture", k == 0 ? turfTex : turfs[k]); }
             Dust = k == Arena ? new Color(.55f, .68f, .88f) : k == Roof ? new Color(.78f, .62f, .74f) : new Color(.90f, .74f, .54f);
         }
+
+        /// <summary>What stands beside every court: benches with bags and bottles, the baskets with balls and the umpire's chair.</summary>
+        void Beside(Transform root)
+        {
+            var m = Prop(0, .45f, Color.white, 0); void Put(string what, float x, float z, float yaw) { var mesh = Kit.Get(what); if (!mesh) return; var g = new GameObject(what); g.transform.SetParent(root, false); g.transform.localPosition = new Vector3(x, 0, z); g.transform.localRotation = Quaternion.Euler(0, yaw, 0); g.AddComponent<MeshFilter>().sharedMesh = mesh; g.AddComponent<MeshRenderer>().sharedMaterial = m; }
+            foreach (int s in new[] { -1, 1 }) { Put("bench", s * SideX, s * 5.6f, s * -90); Put("bench", s * SideX, s * -5.6f, s * -90); Put("cart", s * (SideX - .1f), s * 7.4f, 20); }
+            Put("chair", -SideX - .2f, 0, 90);
+        }
+        const float SideX = 7.9f;
 
         public void Turn(bool on)
         {

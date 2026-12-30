@@ -62,7 +62,7 @@ namespace Padel
         /// <summary>The printed face of a racket for the one in the player's hand.</summary>
         public static Texture FaceOf(int k)
         {
-            if (faces[k] && faces[k].IsCreated()) return faces[k]; if (!faces[k]) faces[k] = new RenderTexture(256, 256, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { useMipMap = true, autoGenerateMips = true, wrapMode = TextureWrapMode.Clamp, anisoLevel = 4 };
+            if (faces[k] && faces[k].IsCreated()) return faces[k]; if (!faces[k]) faces[k] = new RenderTexture(384, 384, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { useMipMap = true, autoGenerateMips = true, wrapMode = TextureWrapMode.Clamp, anisoLevel = 8 };
             Graphics.Blit(Sheet("Faces"), faces[k], new Vector2(.2f, .5f), new Vector2(k % 5 * .2f, k < 5 ? .5f : 0)); return faces[k];
         }
         /// <summary>Frame and grip of every racket.</summary>

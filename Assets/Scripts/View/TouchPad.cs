@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace Padel
 {
     /// <summary>On-screen controls: a floating stick for the left thumb and one racket button for the right one. Holding the racket loads a normal hit;
-    /// dragging it chooses another shot while the power goes on: up the lob, down the soft shot. Smash and learned shots come out of the racket by themselves;
+    /// dragging it chooses another shot while the power goes on: up the lob, down the smash. Learned shots come out of the racket by themselves;
     /// its sign then says which one. A small key around the button names the two directions. The left thumb aims. A finger on the far court still puts the soft shot exactly there.</summary>
     public class TouchPad : MonoBehaviour
     {
@@ -36,8 +36,8 @@ namespace Padel
         public System.Func<Vector2, bool> Far; /// <summary>The colour of the mark. The finger covers the mark itself, so the ring around it says whether an opponent gets there.</summary>
         public Color SoftColor = Color.white; public bool Soft => softFinger >= 0; /// <summary>A finger holds the mark of the soft shot: where it is on the screen and how far it moved since the last picture, in canvas units.</summary>
         public Vector2 SoftPx { get; private set; } public Vector2 Drag { get; private set; }
-        /// <summary>Both opponents are far back: the part of the soft shot glows.</summary>
-        public bool SoftNow;
+        /// <summary>The ball that comes can be smashed: the part of the smash glows.</summary>
+        public bool SmashNow;
         /// <summary>Again: the finger was already down and only chose another shot.</summary>
         public bool Again { get; private set; } public bool Press { get; private set; } public bool Release { get; private set; } public bool Cancel { get; private set; } public bool Pause { get; private set; } public bool Tap { get; private set; } public Ask Ask { get; private set; }
 
@@ -82,7 +82,7 @@ namespace Padel
                 var at = new Vector2(Mathf.Cos(mid * Mathf.Deg2Rad), Mathf.Sin(mid * Mathf.Deg2Rad)) * (Key.In + Key.Out) * .5f; var w = new Way { ask = a, name = s, sign = sign, mid = mid, half = 62 };
                 w.icon = Ui.Sign(wheel, sign, Vector2.one * .5f, at + new Vector2(0, 14), 60, Color.white); w.text = Ui.Label(wheel, s, 27, Color.white, TextAnchor.MiddleCenter, Vector2.one * .5f, at + new Vector2(0, -28), new Vector2(110, 30), true); ways.Add(w);
             }
-            Add(Ask.Lob, "Lob", Ui.LobSign, 90); Add(Ask.Drop, "Soft", Ui.SoftSign, -90); racket.SetAsLastSibling();
+            Add(Ask.Lob, "Lob", Ui.LobSign, 90); Add(Ask.Smash, "Smash", Ui.SmashSign, -90); racket.SetAsLastSibling();
             foreach (var (a, k) in new[] { (Ask.Smash, Ui.SmashSign), (Ask.Spin, Ui.SpinSign), (Ask.Wall, Ui.SpinSign + 1), (Ask.Legs, Ui.SpinSign + 2) }) { var m = Ui.Sign(wheel, k, Vector2.one * .5f, Vector2.zero, 112, Color.clear); signs[a] = m; }
         }
         static Sprite Art(string n) { var t = Resources.Load<Texture2D>(n); return Sprite.Create(t, new Rect(0, 0, t.width, t.height), Vector2.one * .5f); }
@@ -94,14 +94,14 @@ namespace Padel
         void OnApplicationFocus(bool f) { if (!f && On) { bool held = softFinger >= 0 || finger >= 0; Drop(); Cancel = held; } }
 
         /// <summary>Life of the button: the racket follows the thumb and leans towards the chosen shot, the part under it lights up, and the ring around
-        /// everything shows the power. The part of the lob glows while both opponents are at the net, the one of the soft shot while they are far back.</summary>
+        /// everything shows the power. The part of the lob glows while both opponents are at the net, the one of the smash while the ball is high enough.</summary>
         public void Animate(bool lob, float charge, float dt)
         {
-            if (!On) return; Ways(); pulse = lob ? pulse + dt * 6 : 0; pulse2 = SoftNow ? pulse2 + dt * 6 : 0; bool held = finger >= 0; dt = Mathf.Min(dt, .033f); gentle = choice >= 0 && ways[choice].ask == Ask.Drop;
+            if (!On) return; Ways(); pulse = lob ? pulse + dt * 6 : 0; pulse2 = SmashNow ? pulse2 + dt * 6 : 0; bool held = finger >= 0; dt = Mathf.Min(dt, .033f); gentle = false;
             float gone = Mathf.Max(0, (Screen.width - Screen.safeArea.xMax) / canvas.scaleFactor - 26); wheel.anchoredPosition = new Vector2(-262 - gone, 246);
             for (int i = 0; i < ways.Count; i++)
             {
-                var w = ways[i]; bool on = held && i == choice; float want = on ? 1 : w.ask == Ask.Lob && lob ? .20f + .16f * Mathf.Sin(pulse) : w.ask == Ask.Drop && SoftNow ? .20f + .16f * Mathf.Sin(pulse2) : 0; w.lit = Mathf.MoveTowards(w.lit, want, dt * 12); bool ink = w.lit > .55f; var c = ink ? Ui.Ink : Color.white; w.icon.color = w.text.color = c; w.icon.transform.localScale = Vector3.one * (1 + (on ? .10f : 0));
+                var w = ways[i]; bool on = held && i == choice; float want = on ? 1 : w.ask == Ask.Lob && lob ? .20f + .16f * Mathf.Sin(pulse) : w.ask == Ask.Smash && SmashNow ? .20f + .16f * Mathf.Sin(pulse2) : 0; w.lit = Mathf.MoveTowards(w.lit, want, dt * 12); bool ink = w.lit > .55f; var c = ink ? Ui.Ink : Color.white; w.icon.color = w.text.color = c; w.icon.transform.localScale = Vector3.one * (1 + (on ? .10f : 0));
             }
             var lean = held ? Vector2.ClampMagnitude(pull * .4f, 20) : Vector2.zero; key.Shift = Vector2.Lerp(key.Shift, lean, 1 - Mathf.Exp(-26 * dt)); tilt = Mathf.LerpAngle(tilt, -32 - (held ? Mathf.Clamp(pull.x, -60, 60) * .5f : 0), 1 - Mathf.Exp(-18 * dt)); spring += (((held ? .93f : 1) - squash) * 420 - spring * 17) * dt; squash += spring * dt;
             racket.anchoredPosition = key.Shift; racket.localRotation = Quaternion.Euler(0, 0, tilt); racket.localScale = Vector3.one * squash;
