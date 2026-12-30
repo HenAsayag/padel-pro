@@ -12,8 +12,8 @@ namespace Padel
     {
         [Serializable] public class Parts { public Material sky, city, sea, prop, fx, trophy; public Shader hue; public GameObject arena, court; public Light sun, rim; public Volume volume; public ReflectionProbe probe; public Material crowd; }
         public Parts parts; public const int Arena = 0, Roof = 1, Beach = 2;
-        public static readonly string[] Names = { "האולם המרכזי", "גג תל אביב", "מועדון החוף" };
-        public static readonly string[] About = { "משחק ערב באולם מלא", "שקיעה מעל הים והעיר", "אור יום, חול ודקלים" };
+        public static readonly string[] Names = { "Central Arena", "Tel Aviv Rooftop", "Beach Club" };
+        public static readonly string[] About = { "An evening match in a full arena", "Sunset over the sea and the city", "Daylight, sand and palms" };
         readonly GameObject[] roots = new GameObject[3]; int now = -1; bool turned; Material sky; Renderer[] turf; Material turfMat; Texture turfTex; readonly RenderTexture[] turfs = new RenderTexture[3]; Light[] floods; float[] floodPower; ColorAdjustments grade; Bloom bloom; DepthOfField dof; Vignette vig; WhiteBalance white; Renderer floor; Vector3 sunDir; Material fans; Transform screen;
         public int Now => now; public bool Turned => turned; public Color Dust { get; private set; }
 

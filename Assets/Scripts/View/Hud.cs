@@ -7,7 +7,7 @@ namespace Padel
     /// <summary>Everything on screen while playing: broadcast scoreboard, announcements, shot meter, drill card, intro cards and fades.</summary>
     public class Hud : MonoBehaviour
     {
-        public static readonly string[] DrillNames = { "", "אימון הנחתה", "אימון בנדחה", "אימון בחאדה", "אימון פור טרס", "אימון חבטות יסוד", "אתגר מטרות" };
+        public static readonly string[] DrillNames = { "", "Smash practice", "Bandeja practice", "Bajada practice", "Por tres practice", "Groundstroke practice", "Target challenge" };
         const float Meter = 340; static readonly Vector2 TR = new Vector2(1, 1), TL = new Vector2(0, 1), Mid = Vector2.one * .5f, Low = new Vector2(.5f, 0), Up = new Vector2(.5f, 1);
         CanvasGroup play, banner, intro; RectTransform board, bannerBox, drill, charge, introTop, introLow; Text[] names = new Text[2], games = new Text[2], points = new Text[2]; readonly Text[,] sets = new Text[2, 2]; readonly RawImage[] faces = new RawImage[4]; Image[] lead = new Image[2]; RectTransform serve;
         Text state, message, sub, hint, chip, drillName, drillScore, drillText, ip1, ip2, iv, ia; Image stateBox, chipBox, fill, green, black, bannerLine; float until = -1, chipUntil, show, chipShow, introShow, fade, fadeGoal; bool introOn; string lastLine;
@@ -59,10 +59,10 @@ namespace Padel
         public void Say(string a, string b, float seconds, bool ours = true, bool small = false) { bannerBox.localScale = Vector3.one * (small ? .66f : 1); bannerUp = small ? -22 : -196; if (a.Length == 0) { until = -1; return; } Ui.Put(message, a); Ui.Put(sub, b); bannerLine.color = ours ? Ui.Accent : Ui.Rival; until = Time.time + seconds; bannerBox.sizeDelta = new Vector2(Mathf.Clamp(Mathf.Max(message.preferredWidth, sub.preferredWidth) + 90, 420, 1200), b.Length > 0 ? 118 : 78); bannerLine.rectTransform.sizeDelta = new Vector2(bannerBox.sizeDelta.x - 40, 4); }
         /// <summary>Small card in the corner: shot name and speed, or the replay mark.</summary>
         public void Chip(string s) { Ui.Put(chip, s); chipBox.rectTransform.sizeDelta = new Vector2(chip.preferredWidth + 44, 48); chipUntil = Time.time + 1.8f; }
-        /// <summary>The reason a swing missed, in Hebrew and with the common English term.</summary>
+        /// <summary>The reason a swing missed.</summary>
         public void Missed(Miss m)
         {
-            string a = m switch { Miss.TooEarly => "מוקדם מדי  TOO\u00A0EARLY", Miss.TooLate => "מאוחר מדי  TOO\u00A0LATE", Miss.OutOfReach => "מחוץ להישג יד  OUT\u00A0OF\u00A0REACH", Miss.WrongShot => "חבטה לא מתאימה  WRONG\u00A0SHOT", Miss.NoSwing => "לא חבטת  NO\u00A0SWING", _ => "" }; if (a.Length > 0) Chip(a);
+            string a = m switch { Miss.TooEarly => "Too early", Miss.TooLate => "Too late", Miss.OutOfReach => "Out of reach", Miss.WrongShot => "Wrong shot", Miss.NoSwing => "No swing", _ => "" }; if (a.Length > 0) Chip(a);
         }
         public void DrillCard(string name, string text, string score) { Ui.Put(drillName, name); Ui.Put(drillText, text); Ui.Put(drillScore, score); }
 
@@ -74,7 +74,7 @@ namespace Padel
             {
                 for (int t = 0; t < 2; t++) { Set(games[t], m.Score.Games[t].ToString()); Set(points[t], m.Score.Text(t)); for (int k = 0; k < 2; k++) Set(sets[t, k], k < m.Score.Finished.Count ? (t == 0 ? m.Score.Finished[k].a : m.Score.Finished[k].b).ToString() : ""); }
                 serve.anchoredPosition = new Vector2(-88, -24 - m.Server.Team * 50);
-                if (m.Score.Winner < 0) { string who(Athlete a) => Profile.Name(Who[a.Index]); if (m.Phase == Phase.PreServe || m.Phase == Phase.Serving) line = "מגיש: " + who(m.Server); string big = m.Score.MatchPoint(0) ? "נקודת משחק שלנו" : m.Score.MatchPoint(1) ? "נקודת משחק ליריבים" : m.Score.SetPoint(0) ? "נקודת סט שלנו" : m.Score.SetPoint(1) ? "נקודת סט ליריבים" : m.Score.GoldenPoint ? "נקודת זהב" : m.Score.TieBreak ? "שובר שוויון" : m.Score.GamePoint(0) ? "נקודת משחקון שלנו" : m.Score.GamePoint(1) ? "נקודת משחקון ליריבים" : m.Score.Deuce ? "שוויון" : ""; line = line.Length > 0 && big.Length > 0 ? big + "   |   " + line : big + line; }
+                if (m.Score.Winner < 0) { string who(Athlete a) => Profile.Name(Who[a.Index]); if (m.Phase == Phase.PreServe || m.Phase == Phase.Serving) line = "Serving: " + who(m.Server); string big = m.Score.MatchPoint(0) ? "Match point for us" : m.Score.MatchPoint(1) ? "Match point for them" : m.Score.SetPoint(0) ? "Set point for us" : m.Score.SetPoint(1) ? "Set point for them" : m.Score.GoldenPoint ? "Golden point" : m.Score.TieBreak ? "Tiebreak" : m.Score.GamePoint(0) ? "Game point for us" : m.Score.GamePoint(1) ? "Game point for them" : m.Score.Deuce ? "Deuce" : ""; line = line.Length > 0 && big.Length > 0 ? big + "   |   " + line : big + line; }
             }
             if (line != lastLine) { lastLine = line; Ui.Put(state, line); stateBox.gameObject.SetActive(line.Length > 0); }
             breath = me != null ? me.Breath : 1; bool c = me != null && (me.Preparing || me.Pending > 0); if (charge.gameObject.activeSelf != c) charge.gameObject.SetActive(c); if (c) { fill.rectTransform.sizeDelta = new Vector2(Meter * me.Charge, 14); fill.color = me.Over > 0 ? new Color(1, .45f, .25f) : me.Charge >= MatchSim.SweetLow && me.Charge <= MatchSim.SweetHigh ? new Color(.35f, 1, .5f) : Ui.Accent; }

@@ -15,10 +15,10 @@ namespace Padel
         public GameObject[] characterPrefabs; public Transform ball; public Camera cam; public Material markerMaterial; public Crowd crowd; public Venue venue;
         MatchSim sim; readonly CharacterView[] views = new CharacterView[4]; Hud hud; Sfx sfx; Athlete me; Transform landing, spot; TrailRenderer trail; Material landMat, spotMat;
         bool demo, paused; Replay replay; float hold; Camera closeUp; CharacterView star; float starTime; float shakeLeft, shakeSize; Vector3 camPos, camLook; Fx fx;
-        bool padUsed; static readonly string PadControls = "מוט שמאלי: תנועה, ובזמן טעינה כיוון   |   החזיקו A ושחררו בירוק   |   LT ספרינט   |   Y לוב, B הנחתה, X בנדחה, RT בחאדה   |   חצים למעלה/למטה: שותף לרשת/אחורה";
-        static readonly string Controls = "תנועה WASD, ספרינט Shift   |   החזיקו רווח ושחררו בירוק   |   כיוון: חצים   |   L לוב, I הנחתה, B בנדחה, N בחאדה   |   שותף: E לרשת, Q אחורה   |   Esc השהיה";
+        bool padUsed; static readonly string PadControls = "Left stick: move, and aim while charging   |   Hold A, release on green   |   LT sprint   |   Y lob, B smash, X bandeja, RT bajada   |   D-pad up/down: partner to net/back";
+        static readonly string Controls = "Move WASD, sprint Shift   |   Hold Space, release on green   |   Aim: arrows   |   L lob, I smash, B bandeja, N bajada   |   Partner: E to net, Q back   |   Esc pause";
         MatchSim saved; TouchPad touch; Transform aim, target; Material aimMat, targetMat; int[] who = { 0, 1, 2, 3 }; bool swapDue, busy;
-        static readonly (string name, int fps, int height)[] Quality = { ("חסכוני, 30 / 540p", 30, 540), ("מאוזן, 60 / 900p", 60, 900), ("גבוה, 60 / 1080p", 60, 1080) };
+        static readonly (string name, int fps, int height)[] Quality = { ("Low, 30 / 540p", 30, 540), ("Balanced, 60 / 900p", 60, 900), ("High, 60 / 1080p", 60, 1080) };
 
         void Start()
         {
@@ -54,8 +54,8 @@ namespace Padel
             demo = false; menu.Close(); mode = Mode.Play; hud.ShowPlay(true); Use(s); Hook(s); targetScore = 0; Hints(); sfx.Music(2); Card(); if (lesson < 0) hud.Say(Hud.DrillNames[(int)d], Say(DrillHelp[(int)d]), 3);
         }
         static readonly float[] Help = { 1.3f, 1.1f, 1f };
-        static readonly string[] DrillHelp = { "", "החזיקו {smash} ושחררו כשהכדור יורד", "החזיקו {bandeja} ושחררו בירוק", "חכו לכדור שחוזר מהזכוכית, ואז {bajada}", "טעינה מלאה עם {smash}, כיוון באלכסון למטה והחוצה", "החזיקו {hit} ושחררו כשהמד ירוק", "כוונו עם {aim} אל העיגול, 20 כדורים" };
-        void EndDrill() { Pause(false); lesson = -1; if (saved == null) { ToMenu(); return; } Use(saved); saved = null; sfx.Music(0); hud.Say("חזרה למשחק", "", 1.5f); }
+        static readonly string[] DrillHelp = { "", "Hold {smash} and release as the ball drops", "Hold {bandeja} and release on green", "Wait for the ball off the glass, then {bajada}", "Full charge with {smash}, aim diagonally down and out", "Hold {hit} and release when the bar is green", "Aim with {aim} at the circle, 20 balls" };
+        void EndDrill() { Pause(false); lesson = -1; if (saved == null) { ToMenu(); return; } Use(saved); saved = null; sfx.Music(0); hud.Say("Back to the match", "", 1.5f); }
         void Use(MatchSim s) { sim = s; me = s.Players[0]; tips = 0; replay.Clear(); hold = 0; star = null; starTime = 0; trail.Clear(); pointAge = 0; swapDue = false; camPos = CamGoal(out camLook); }
 
         void Build(bool auto, float skill, bool cup = false)
@@ -79,13 +79,13 @@ namespace Padel
             {
                 // split step: opponents hop as the ball is struck
                 for (int i = 0; i < 4; i++) { var o = sim.Players[i]; if (o.Team != p.Team && o.Swing == Swing.None && new Vector2(o.Velocity.x, o.Velocity.z).magnitude < 2f) views[i].Play(Gesture.Split); }
-                if (demo || sim.Drill != Drill.None) return; if (s == Shot.Save) { hud.Chip("הצלה מחוץ למגרש!"); crowd.React(.4f); sfx.React(.5f); } else if (s == Shot.Kick) hud.Chip($"קיק סמאש {Mathf.RoundToInt(sim.LastKmh)} קמ״ש"); else if (s == Shot.Bajada) hud.Chip("בחאדה"); else if (s == Shot.Smash) { hud.Chip($"סמאש {Mathf.RoundToInt(sim.LastKmh)} קמ״ש"); sfx.React(.15f); } else if (s == Shot.OwnGlass) hud.Chip("דרך הקיר האחורי"); else if (s == Shot.Bandeja) hud.Chip("בנדחה");
+                if (demo || sim.Drill != Drill.None) return; if (s == Shot.Save) { hud.Chip("Saved from outside the court!"); crowd.React(.4f); sfx.React(.5f); } else if (s == Shot.Kick) hud.Chip($"Kick smash {Mathf.RoundToInt(sim.LastKmh)} km/h"); else if (s == Shot.Bajada) hud.Chip("Bajada"); else if (s == Shot.Smash) { hud.Chip($"Smash {Mathf.RoundToInt(sim.LastKmh)} km/h"); sfx.React(.15f); } else if (s == Shot.OwnGlass) hud.Chip("Off the back wall"); else if (s == Shot.Bandeja) hud.Chip("Bandeja");
                 if (sim.RallyHits == 14 || sim.RallyHits == 22) { crowd.React(.25f); sfx.React(.35f); }
             };
-            sim.OnLet += () => { if (!demo) hud.Say("נט", "הסרב חוזר", 1.4f); };
+            sim.OnLet += () => { if (!demo) hud.Say("Let", "Replay the serve", 1.4f); };
             sim.OnHit += (p, s) => { bool big = s == Shot.Smash || s == Shot.Kick; sfx.Hit(sim.Ball.Pos, big); fx.Hit(sim.Ball.Pos, sim.Ball.Vel, big); if (big && mode == Mode.Play) { shakeLeft = .16f; shakeSize = Mathf.InverseLerp(60, 140, sim.LastKmh) * .10f + .03f; } trail.Clear(); flash = .09f; };
             sim.OnContact += (e, p, v) => { sfx.Contact(e, p, v); if (e == BallEvent.Floor) fx.Bounce(p, v, venue.Dust); else if (e == BallEvent.Glass && v > 4) fx.Glass(p, v); };
-            sim.OnFault += () => { if (!demo) hud.Say("סרב פסול", "סרב שני", 1.4f); };
+            sim.OnFault += () => { if (!demo) hud.Say("Fault", "Second serve", 1.4f); };
             sim.OnPoint += OnPoint;
             sim.OnMiss += (p, m) => { if (p == me) hud.Missed(m); };
             sim.OnDrill += Drilled;
@@ -99,9 +99,9 @@ namespace Padel
             for (int i = 0; i < 4; i++) if (sim.Players[i].Team == team && (sim.Players[i].Human || !star || UnityEngine.Random.value < .5f)) star = views[i];
             starTime = 1.5f; met = false; gameOver = game;
             bool won = team == me.Team; sfx.Point(won);
-            string why = r == PointReason.OverBack ? "פור קואטרו! הכדור יצא מעל הקיר האחורי" : r == PointReason.OverSide ? "פור טרס! הכדור יצא מעל הדופן" : r == PointReason.IntoNet ? "הכדור ברשת" : r == PointReason.DoubleBounce ? "הכדור לא הוחזר" : r == PointReason.DoubleFault ? "סרב כפול פסול" : r == PointReason.WallFirst ? "פגיעה בקיר לפני הרצפה" : "הכדור בחוץ";
-            if (sim.Score.Winner >= 0) { hud.Say(won ? "ניצחתם במשחק!" : "היריבים ניצחו", why, 3.2f, won); sfx.Music(0); sfx.Sting(won ? 1 : 2); if (won) fx.Confetti(new Vector3(0, 1.5f, -4), 3); }
-            else { bool set = game && sim.Score.Games[0] + sim.Score.Games[1] == 0; hud.Say(set ? (won ? "הסט שלנו" : "הסט ליריבים") : game ? (won ? "משחקון שלנו" : "משחקון ליריבים") : won ? "נקודה שלנו" : "נקודה ליריבים", sim.Score.GoldenPoint ? "נקודת זהב" : why, game ? 1.5f : 1.1f, won, true); }
+            string why = r == PointReason.OverBack ? "Por cuatro! Out over the back wall" : r == PointReason.OverSide ? "Por tres! Out over the side wall" : r == PointReason.IntoNet ? "Into the net" : r == PointReason.DoubleBounce ? "Not returned" : r == PointReason.DoubleFault ? "Double fault" : r == PointReason.WallFirst ? "Hit the wall before the floor" : "Out";
+            if (sim.Score.Winner >= 0) { hud.Say(won ? "You won the match!" : "The opponents won", why, 3.2f, won); sfx.Music(0); sfx.Sting(won ? 1 : 2); if (won) fx.Confetti(new Vector3(0, 1.5f, -4), 3); }
+            else { bool set = game && sim.Score.Games[0] + sim.Score.Games[1] == 0; hud.Say(set ? (won ? "Our set" : "Their set") : game ? (won ? "Our game" : "Their game") : won ? "Our point" : "Their point", sim.Score.GoldenPoint ? "Golden point" : why, game ? 1.5f : 1.1f, won, true); }
         }
 
         /// <summary>Small, everyday reactions that fit what just happened. They play on the upper body, so nobody has to wait for them.</summary>
@@ -133,7 +133,7 @@ namespace Padel
             if (hold > 0 && (hold -= Time.deltaTime) <= 0 && !demo) { foreach (var v in views) v.Play(Gesture.None); replay.Begin(); if (replay.Playing) sfx.Wipe(); hud.Say("", "", 0); starTime = 0; }
             if (demo && sim.Phase == Phase.MatchOver) Build(true, .6f);
             else if (mode == Mode.Play && sim.Phase == Phase.MatchOver) StartCoroutine(Through(Results));
-            else if (swapDue && hold <= 0 && (pointAge > .9f || sim.Phase == Phase.PreServe)) { swapDue = false; StartCoroutine(Through(() => { venue.Turn(!venue.Turned); hud.Say("החלפת צדדים", "", 1.6f); camPos = CamGoal(out camLook); trail.Clear(); })); }
+            else if (swapDue && hold <= 0 && (pointAge > .9f || sim.Phase == Phase.PreServe)) { swapDue = false; StartCoroutine(Through(() => { venue.Turn(!venue.Turned); hud.Say("Change of ends", "", 1.6f); camPos = CamGoal(out camLook); trail.Clear(); })); }
         }
 
         // ---- input: every source ends in one PlayerInput per person, given to the match exactly once per frame
@@ -183,8 +183,8 @@ namespace Padel
             }
             a.Sprint = k != null && (k.leftShiftKey.isPressed || k.rightShiftKey.isPressed) || g != null && g.leftTrigger.ReadValue() > .4f || touch.On && touch.Move.magnitude > .97f;
             int order = k != null && k.eKey.wasPressedThisFrame || g != null && g.dpad.up.wasPressedThisFrame ? 1 : k != null && k.qKey.wasPressedThisFrame || g != null && g.dpad.down.wasPressedThisFrame ? -1 : 0;
-            bool over = sim.Phase == Phase.Rally && sim.Drill == Drill.None && me.Plan.Valid && sim.NetTaken(me.Team); touch.Animate(over, me.Preparing ? me.Charge : 0, Time.deltaTime); if (over && !told && tips < 4) { tips++; hud.Chip(touch.On ? "שניהם ברשת: לוב" : padUsed ? "שניהם ברשת: לוב (Y)" : "שניהם ברשת: לוב (L)"); } told = over;
-            if (order != 0 && sim.Drill == Drill.None) { sim.Order(0, order); hud.Chip(order > 0 ? "השותף עולה לרשת" : "השותף נשאר מאחור"); }
+            bool over = sim.Phase == Phase.Rally && sim.Drill == Drill.None && me.Plan.Valid && sim.NetTaken(me.Team); touch.Animate(over, me.Preparing ? me.Charge : 0, Time.deltaTime); if (over && !told && tips < 4) { tips++; hud.Chip(touch.On ? "Both at the net: lob" : padUsed ? "Both at the net: lob (Y)" : "Both at the net: lob (L)"); } told = over;
+            if (order != 0 && sim.Drill == Drill.None) { sim.Order(0, order); hud.Chip(order > 0 ? "Partner moves to the net" : "Partner stays back"); }
             a.Move = Vector2.ClampMagnitude(a.Move, 1); sim.Feed(0, a);
 
             // a second gamepad times and aims the partner, who keeps running alone
@@ -231,7 +231,7 @@ namespace Padel
         void ShowReplay(float dt)
         {
             if (!replay.Step(dt, out var f)) { trail.Clear(); camPos = CamGoal(out camLook); return; }
-            hud.Chip(touch.On ? "הילוך חוזר  (נגיעה לדילוג)" : padUsed ? "הילוך חוזר  (A לדילוג)" : "הילוך חוזר  (רווח לדילוג)"); aim.gameObject.SetActive(false); landing.gameObject.SetActive(false); spot.gameObject.SetActive(false); closeUp.enabled = false; hud.Quiet(true); float slow = dt * replay.Rate;
+            hud.Chip(touch.On ? "Replay  (tap to skip)" : padUsed ? "Replay  (A to skip)" : "Replay  (Space to skip)"); aim.gameObject.SetActive(false); landing.gameObject.SetActive(false); spot.gameObject.SetActive(false); closeUp.enabled = false; hud.Quiet(true); float slow = dt * replay.Rate;
             for (int i = 0; i < 4; i++) views[i].Render(f.players[i], sim, slow, f.ball, false, 0);
             ball.position = f.ball; trail.emitting = true; var hero = f.players[replay.Hero].Pos; float s = Mathf.Sign(hero.x + .01f), fz = replay.Hero < 2 ? 1 : -1;
             var goal = new Vector3(-s * 3.6f, 1.9f, hero.z * .25f + fz * 1.2f); var at = Vector3.Lerp(hero + Vector3.up * 1.25f, f.ball, .35f);
