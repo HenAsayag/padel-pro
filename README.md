@@ -10,6 +10,43 @@ A 3D padel game built with Unity, for Windows, Mac, Android and the browser, wit
 
 ## Controls
 
+There are two ways to play. Choose in Settings, on the Game tab, in the row Controls: **tap and swipe** (the default, with a finger or the mouse), or **joystick and button**. A gamepad and the keyboard always work: pressing a key or a gamepad button switches to them, and a touch or a mouse click switches back to tap and swipe.
+
+### Tap and swipe
+
+**Moving:** tap a place on your side and the player runs there at their own speed. Three triangles mark the place. When the opponents hit, the player runs to the ball without a tap. After the shot, without a tap, the player walks along with the pair: to the net behind a deep lob or an overhead, back when the opponents attack. That is a walk and a tap is a run, so whoever decides early gets there first. A tap near the net or deep in the court brings the partner along. A tap after the swipe is the place to go to after the shot.
+
+**Hitting:** swipe while the ball is coming, and the player hits at the moment of contact. Without a swipe there is no shot.
+
+| Swipe | Shot |
+|---|---|
+| Direction | Where the ball goes |
+| Length | Short or deep in the court |
+| Speed | Power. A slow swipe passes high over the net |
+| Straight and fast on a high ball | Smash |
+| Curved | Lob, and the ball bends like the swipe |
+| Short and slow, or downwards | Soft shot just over the net |
+
+**The circle around the feet** is the range. It is large when the player arrived early and stands close to the net. A large circle gives more power under control, more accuracy and wider angles. A golden circle with an exclamation mark is a chance. The bar next to the player shows the power, and the white line in it is the limit of control. Beyond it the ring on the opponents' court turns red and the ball may go out.
+
+The code: `Sim/SwipeTrace.cs` reads the swipe, `Sim/MatchSwipe.cs` holds the rules of the range and the running, and `View/Swipe.cs` connects them to the screen.
+
+### How the computer players play
+
+In Settings, on the Game tab, the row Computer players has three modes. It can be changed during a match:
+
+| Mode | Behavior |
+|---|---|
+| Like the pros (default) | By coaches' rules and data from professional matches |
+| Classic | The original behavior, unchanged |
+| One pair of each | Your pair is classic and the opponents play like the pros, for comparison |
+
+The coaches' rules: the pair moves up and back together and waits at the net or behind the service line, never in between. A deep lob is the way to the net. A lob is usually answered with a controlled overhead that keeps the net, and the smash comes only close to the net. A very deep lob is left for the glass. Against two players at the net the ball goes between them, to the side or over them.
+
+The code: `Sim/MatchCoach.cs`, with all the numbers in the class `Manual`. `Assets/Tests/Study.cs` measures matches the way padel studies do, and `CoachTests.cs` compares them with 2,759 points of the World Padel Tour 2021 ([the paper](https://dehesa.unex.es/bitstream/10662/22218/1/app12168125.pdf)). In online play the host sets the mode.
+
+### Joystick, keyboard and gamepad
+
 Hold a shot button to charge and release to hit. A power bar appears next to the player. Its green zone (78%–93%) is the most accurate, and overcharging costs accuracy. Releasing locks power only, so you can keep changing direction until contact. From the moment you press, your player runs to the ball, and the stick or the arrows only aim. Without a press the player neither runs to the ball nor hits, and you can move them yourself. You can run again right after contact. If you run away from the ball, your partner takes it. There are three buttons: hit, lob and smash. The smash needs a high ball. When the ball is too low it becomes a bandeja, a bajada or a full-force hit, faster but with a little more risk.
 
 Position decides: standing far from the ring makes the shot less accurate, and if you do not get there you do not hit. Pressing slightly early or late still becomes a shot. Without a press there is no shot, and the point is lost. In practice mode the timing stays strict.
@@ -36,7 +73,7 @@ Position decides: standing far from the ring makes the shot less accurate, and i
 
 **A second gamepad** controls the partner's timing and aim. The partner keeps running on its own.
 
-**Touch screen:** a joystick on the left and one racket button on the right. Hold the racket, drag and release: no drag is a hit, up is a lob and down is a smash. You can change the shot while charging without losing power. **Soft shot to an exact spot:** touch the opponents' court, drag the target and lift your finger.
+**Touch screen, with joystick and button:** a joystick on the left and one racket button on the right. Hold the racket, drag and release: no drag is a hit, up is a lob and down is a smash. You can change the shot while charging without losing power. **Soft shot to an exact spot:** touch the opponents' court, drag the target and lift your finger.
 
 The yellow mark shows where the ball will land: a wide ring closes on it, and the ball bounces when the two meet. The thin white ring is where to stand. The red target on the opponents' court is the target of your shot, with a dashed line for the path of the ball. It appears only while you hold a shot button.
 

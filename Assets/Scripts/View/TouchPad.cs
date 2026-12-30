@@ -30,6 +30,9 @@ namespace Padel
         }
         readonly List<Way> ways = new List<Way>(); Key key; readonly Dictionary<Ask, Image> signs = new Dictionary<Ask, Image>(); float turned; RectTransform wheel, racket, root, ring, knob, pause, wave; Image power, waveImage; float pulse, pulse2, waveAge = 9, tilt, squash = 1, spring; bool gentle; Canvas canvas; int stick = -1, softFinger = -1, finger = -1, choice = -1; Vector2 softLast, origin, from, pull; static Sprite disc, hoop;
         const float Radius = 95, Far1 = 46, Near1 = 30;
+        /// <summary>Only the pause button: the rest of the screen belongs to taps and swipes.</summary>
+        public bool Plain { get => plain; set { if (plain == value) return; plain = value; Drop(); Bare(); } } bool plain; void Bare() { if (!root) return; foreach (Transform t in root) if (t != pause) t.gameObject.SetActive(!plain && t != power.transform.parent); }
+        public bool OnPause(Vector2 px) => ((Vector2)pause.position - px).magnitude < 76 * canvas.scaleFactor;
         public bool On { get; private set; } public Vector2 Move { get; private set; }
         /// <summary>What the held button will give; the racket on it becomes the sign of that shot.</summary>
         public Ask Coming; /// <summary>Says whether a point of the screen lies on the far court: a finger there is always the soft shot, also on the left half.</summary>
@@ -71,7 +74,7 @@ namespace Padel
             pause = Dot("Pause", new Color(.035f, .040f, .055f, .66f), 92, new Vector2(0, 1), new Vector2(74, -74)); Around(pause, 92, .55f); foreach (int s in new[] { -1, 1 }) Ui.Box(pause, "Bar", Vector2.one * .5f, new Vector2(s * 10, 0), new Vector2(8, 32), Color.white, false);
             
             void Around(RectTransform p, float size, float a) { var h = Dot("Line", new Color(1, 1, 1, a), size, Vector2.one * .5f, Vector2.zero); h.GetComponent<Image>().sprite = Hoop; h.SetParent(p, false); }
-            Ways(); root.gameObject.SetActive(false);
+            Ways(); Bare(); root.gameObject.SetActive(false);
         }
         /// <summary>The two directions of the button, and the signs that the racket can turn into.</summary>
         void Ways()
@@ -97,7 +100,7 @@ namespace Padel
         /// everything shows the power. The part of the lob glows while both opponents are at the net, the one of the smash while the ball is high enough.</summary>
         public void Animate(bool lob, float charge, float dt)
         {
-            if (!On) return; Ways(); pulse = lob ? pulse + dt * 6 : 0; pulse2 = SmashNow ? pulse2 + dt * 6 : 0; bool held = finger >= 0; dt = Mathf.Min(dt, .033f); gentle = false;
+            if (!On || plain) return; Ways(); pulse = lob ? pulse + dt * 6 : 0; pulse2 = SmashNow ? pulse2 + dt * 6 : 0; bool held = finger >= 0; dt = Mathf.Min(dt, .033f); gentle = false;
             float gone = Mathf.Max(0, (Screen.width - Screen.safeArea.xMax) / canvas.scaleFactor - 26); wheel.anchoredPosition = new Vector2(-262 - gone, 246);
             for (int i = 0; i < ways.Count; i++)
             {
@@ -135,7 +138,7 @@ namespace Padel
                 if (id == softFinger) { if (gone) { Cancel = true; softFinger = -1; } else if (ended) { Release = true; softFinger = -1; } else { softAlive = true; Drag += p - softLast; softLast = p; SoftPx = px; } continue; }
                 if (id == finger) { if (gone) { Cancel = true; finger = -1; } else { pull = p - from; Choose(false); if (ended) { Release = true; finger = -1; } else alive = true; } continue; }
                 if (!(ph == UnityEngine.InputSystem.TouchPhase.Began || t.press.wasPressedThisFrame) || ended || gone) continue;
-                if (((Vector2)pause.position - px).magnitude < 76 * k) { Pause = true; continue; }
+                if (((Vector2)pause.position - px).magnitude < 76 * k) { Pause = true; continue; } if (plain) { Tap = true; continue; }
                 float away = (p - centre).magnitude; bool far = Far != null && softFinger < 0 && Far(px), busy = finger >= 0 || softFinger >= 0;
                 if (away < Key.Out + 14 || !far && p.x >= w * .5f)
                 {   // on the racket or beside it: drag from there. On a part of the key: that shot at once

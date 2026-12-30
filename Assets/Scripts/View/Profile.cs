@@ -26,6 +26,10 @@ namespace Padel
         public static bool Shake { get => I("shake", 1) == 1; set => I("shake", 0, value ? 1 : 0); }
         /// <summary>The circle on the far court that shows where the ball will land. The mark of the soft shot stays in any case.</summary>
         public static bool Circle { get => I("circle", 1) == 1; set => I("circle", 0, value ? 1 : 0); }
+        /// <summary>Taps and swipes on the court instead of the stick and the racket button. The automatic checks of the other controls play without it.</summary>
+        /// <summary>How the computer players play. 0: the classic manner, 1: the way coaches teach, 2: one pair of each, to compare them (the coached pair is the far one).</summary>
+        public static int Manner { get => I("manner", Frozen ? 0 : 1); set => I("manner", 0, (value % 3 + 3) % 3); } public static readonly string[] MannerNames = { "Classic", "Like the pros", "One pair of each" };
+        public static bool Swipe { get => I("swipe", Frozen ? 0 : 1) == 1; set => I("swipe", 0, value ? 1 : 0); }
         public static bool Hints { get => I("hints", 1) == 1; set => I("hints", 0, value ? 1 : 0); }
         public static bool Replays { get => I("highlights", 0) == 1; set => I("highlights", 0, value ? 1 : 0); }
         /// <summary>Game speed: calm, fast, very fast.</summary>

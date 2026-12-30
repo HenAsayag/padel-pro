@@ -10,7 +10,7 @@ namespace Padel
         bool soft, planted, loose = true; float softAge, look, late; int softTips, farTips, runTips; int ballFrom = -1, aimTips; Vector2 mark, circle; Vector3 aimAt;  bool farTold, runTold;
         static readonly Vector2 SoftStart = new Vector2(0, -.55f); static readonly Color Free = new Color(.25f, 1f, .42f), Close = new Color(1f, .82f, .2f), Taken = Color.white;
 
-        Gauge gauge; void BuildSoft() { reticle = Reticle.Make(cam); gauge = Gauge.Make(cam, reticle.transform.parent); }
+        Gauge gauge; void BuildSoft() { reticle = Reticle.Make(cam); gauge = Gauge.Make(cam, reticle.transform.parent); BuildSwipe(); }
 
         Vector3 MarkPoint(Vector2 v) => new Vector3(MatchSim.DropWide * v.x * me.Forward, .02f, me.Forward * Mathf.Lerp(MatchSim.DropNear, MatchSim.DropFar, .5f + .5f * v.y));
         /// <summary>The place on the far court under a point of the screen, or false when the point is somewhere else.</summary>
@@ -71,7 +71,7 @@ namespace Padel
         /// <summary>The power bar beside the player, on the side where the ball is not. It stays on that side until it is gone.</summary>
         void ShowPower(float dt)
         {
-            bool play = me != null && !demo && mode == Mode.Play && sim.Phase != Phase.MatchOver; if (!play) { gauge.Step(false, null, "", dt); return; }
+            bool play = me != null && !demo && mode == Mode.Play && sim.Phase != Phase.MatchOver && !Swiping; if (!play) { gauge.Step(false, null, "", dt); return; }
             var head = me.ViewPos + Vector3.up * 1.62f; if (gauge.Show <= 0 && gauge.BreathShow <= 0) gauge.Side = me.Plan.Valid && cam.WorldToScreenPoint(me.Plan.Ball).x > cam.WorldToScreenPoint(head).x + Screen.height * .012f ? -1 : 1; gauge.Head = head;
             gauge.Step(true, me, Coming() switch { Ask.Lob => "Lob", Ask.Smash => "Smash", Ask.Bandeja => "Bandeja", Ask.Bajada => "Bajada", Ask.Drop => "Soft", Ask.Spin => "Spin", Ask.Wall => "Wall", Ask.Legs => "Legs", _ => "" }, dt);
         }
