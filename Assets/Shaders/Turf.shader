@@ -67,7 +67,10 @@ Shader "Padel/Turf"
                 float2 p = i.ws.xz; half3 v = GetWorldSpaceNormalizeViewDir(i.ws), n = normalize(i.n); half3 mean = SAMPLE_TEXTURE2D_LOD(baseColorTexture, sampler_baseColorTexture, float2(.5, .5), 12).rgb, soft = SAMPLE_TEXTURE2D(baseColorTexture, sampler_baseColorTexture, p * .83).rgb, wide = SAMPLE_TEXTURE2D(baseColorTexture, sampler_baseColorTexture, float2(p.y, -p.x) * .137 + .37).rgb;
                 half3 col = mean * lerp(1, soft / max(mean, .01), .45) * lerp(1, wide / max(mean, .01), .30); half wear = saturate(1 - abs(abs(p.y) - 6.6) * .55) * .5 + saturate(1 - length(float2(p.x, abs(p.y) - 2.6)) * .4) * .35; col = lerp(col, half3(.62, .56, .46) * (.5 + .5 * dot(mean, half3(.3, .5, .2)) / .25), saturate(_Sand * (.35 + wear)) * .30);
                 half lane = smoothstep(-.03, .03, sin(p.x * 1.5708)) * 2 - 1; col *= 1 + lane * _Lane * (.35 + v.z * -.9); Light m = GetMainLight(TransformWorldToShadowCoord(i.ws)); half sh = m.shadowAttenuation; half rim = Pow4(1 - saturate(dot(n, v)));
-                half3 c = Lit(m.direction, m.color, sh, n, v, col, .5) + Sheen(m.direction, m.color, sh, n, v, .45 + _Sand * .5) + col * (_PadelRimCol.rgb * saturate(dot(n, _PadelRim.xyz)) + SampleSH(n) * (1 + rim * .30)); return half4(MixFog(c, i.fog), 1);
+                {   // the white lines are painted here too: far away the real ones are thinner than a pixel and would break into dashes
+                    float2 w = max(fwidth(p), 1e-4), a = abs(p), half_ = max(.025, w * .62); half across = saturate((half_.y - abs(a.y - 6.95)) / w.y + .5), along = saturate((half_.x - a.x) / w.x + .5) * step(a.y, 7.15); col = lerp(col, half3(.86, .87, .86), max(across, along) * .92);
+                }
+                half edge = saturate(min((5.0 - abs(p.x)) * 1.5, (10.0 - abs(p.y)) * 1.5)); col *= lerp(.66, 1, edge * (2 - edge)); half3 c = Lit(m.direction, m.color, sh, n, v, col, .5) + Sheen(m.direction, m.color, sh, n, v, .45 + _Sand * .5) + col * (_PadelRimCol.rgb * saturate(dot(n, _PadelRim.xyz)) + SampleSH(n) * (1 + rim * .30)); return half4(MixFog(c, i.fog), 1);
             }
             #else
             half4 Frag(V i) : SV_Target

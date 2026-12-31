@@ -19,7 +19,7 @@ namespace Padel
 
         void Awake()
         {
-            sky = new Material(parts.sky); RenderSettings.skybox = sky; var p = parts.volume.profile;
+            Footing.Fx = parts.fx; sky = new Material(parts.sky); RenderSettings.skybox = sky; var p = parts.volume.profile;
             if (!p.TryGet(out grade)) grade = p.Add<ColorAdjustments>(true); if (!p.TryGet(out bloom)) bloom = p.Add<Bloom>(true); if (!p.TryGet(out vig)) vig = p.Add<Vignette>(true); if (!p.TryGet(out dof)) dof = p.Add<DepthOfField>(true); dof.mode.Override(DepthOfFieldMode.Off); if (!p.TryGet(out white)) white = p.Add<WhiteBalance>(true);
             foreach (var r in parts.court.GetComponentsInChildren<Renderer>()) if (r.sharedMaterial && r.sharedMaterial.name.Contains("Turf_Blue")) { turfMat = r.material; turfTex = turfMat.GetTexture("baseColorTexture"); }
             var fl = GameObject.Find("Floodlights"); floods = fl ? fl.GetComponentsInChildren<Light>() : new Light[0]; floodPower = Array.ConvertAll(floods, l => l.intensity);
@@ -38,9 +38,9 @@ namespace Padel
         public void Set(int k)
         {
             if (k == now) return; now = k; for (int i = 0; i < 3; i++) if (roots[i]) roots[i].SetActive(i == k);
-            if (!roots[k]) { roots[k] = new GameObject("Venue " + k); roots[k].transform.SetParent(transform, false); if (k == Arena) BuildArena(roots[k].transform); else if (k == Roof) BuildRoof(roots[k].transform); else BuildBeach(roots[k].transform); Beside(roots[k].transform); Life.Fill(roots[k].transform, k, parts.fx); }
+            if (!roots[k]) { spots = new MeshKit(); bands = new MeshKit(); roots[k] = new GameObject("Venue " + k); roots[k].transform.SetParent(transform, false); if (k == Arena) BuildArena(roots[k].transform); else if (k == Roof) BuildRoof(roots[k].transform); else BuildBeach(roots[k].transform); Beside(roots[k].transform); Shade(roots[k].transform); Life.Fill(roots[k].transform, k, parts.fx); }
             floor.enabled = k == Arena; Look(k); Turn(turned);
-            if (turfMat) { if (k > 0 && !turfs[k]) turfs[k] = k == Roof ? Hue(turfTex, .60f, .14f, .70f, .50f, .80f) : Hue(turfTex, .60f, .14f, .045f, .66f, 1.0f); turfMat.SetTexture("baseColorTexture", k == 0 ? turfTex : turfs[k]); }
+            if (turfMat) { if (k > 0 && !turfs[k]) turfs[k] = k == Roof ? Hue(turfTex, .60f, .14f, .70f, .50f, .80f) : Hue(turfTex, .60f, .14f, .548f, .90f, .66f); turfMat.SetTexture("baseColorTexture", k == 0 ? turfTex : turfs[k]); }
             Dust = k == Arena ? new Color(.55f, .68f, .88f) : k == Roof ? new Color(.78f, .62f, .74f) : new Color(.90f, .74f, .54f);
         }
 
@@ -51,7 +51,22 @@ namespace Padel
             foreach (int s in new[] { -1, 1 }) { Put("bench", s * SideX, s * 5.6f, s * -90); Put("bench", s * SideX, s * -5.6f, s * -90); Put("cart", s * (SideX - .1f), s * 7.4f, 20); }
             Put("chair", -SideX - .2f, 0, 90);
         }
-        const float SideX = 7.9f;
+        const float SideX = 7.9f; MeshKit spots, bands;
+        /// <summary>A soft dark patch under a thing that stands on the floor.</summary>
+        void Spot(float x, float z, float rx, float rz, float dark, float yaw = 0, float y = .012f) { spots.Paint = new Color(0, 0, 0, dark); spots.At = Matrix4x4.TRS(new Vector3(x, y, z), Quaternion.Euler(0, yaw, 0), new Vector3(rx, 1, rz)); spots.Quad(new Vector3(-1, 0, -1), new Vector3(-1, 0, 1), new Vector3(1, 0, 1), new Vector3(1, 0, -1), Vector2.one); spots.At = Matrix4x4.identity; }
+        /// <summary>Shade along the foot of a wall from a to b, fading out over the width.</summary>
+        void Band(float ax, float az, float bx, float bz, float ox, float oz, float dark) { var o = new Vector3(ox, 0, oz); Vector3 a = new Vector3(ax, .012f, az), b = new Vector3(bx, .012f, bz); bands.Fade(a, b, b + o, a + o, dark); }
+        /// <summary>The shade where things meet the floor: along the glass, in front of the stands, under benches and furniture. It costs two draws and works on every device.</summary>
+        void Shade(Transform root)
+        {
+            foreach (int s in new[] { -1, 1 })
+            {
+                Band(s * 5.05f, -10, s * 5.05f, 10, s * .75f, 0, .46f); Band(-5.05f, s * 10.05f, 5.05f, s * 10.05f, 0, s * .8f, .46f); Band(s * 12.55f, -19, s * 12.55f, 19, -s * 1.5f, 0, .50f);
+                foreach (int e in new[] { -1, 1 }) Spot(s * SideX, e * 5.6f, .62f, 1.25f, .62f); Spot(s * (SideX - .1f), s * 7.4f, .55f, .55f, .60f);
+            }
+            Spot(-SideX - .2f, 0, 1.0f, .85f, .55f);
+            var m = new Material(parts.fx) { renderQueue = parts.fx.renderQueue - 7 }; m.SetFloat("_Shape", 0); m.SetFloat("_Add", 0); m.color = Color.white; spots.Object("Shade", root, m, false); m = new Material(m); m.SetFloat("_Shape", 2); bands.Object("Shade along the walls", root, m, false);
+        }
 
         public void Turn(bool on)
         {
@@ -115,6 +130,12 @@ namespace Padel
             for (int i = 0; i < floods.Length; i++) { floods[i].intensity = floodPower[i] * power; floods[i].enabled = power > 0; }
         }
 
+        /// <summary>Phone and browser have no lamps: close to a player in the menus the second light becomes the portrait lamp. Zero power gives it back to the court.</summary>
+        public void Portrait(Vector3 from, Color c, float power)
+        {
+            if (!Profile.Slim) return; var r = parts.rim; Shader.SetGlobalVector("_PadelRim", power > 0 ? from.normalized : -r.transform.forward); Shader.SetGlobalVector("_PadelRimCol", power > 0 ? (Vector4)(c.linear * power) : (Vector4)(r.color.linear * r.intensity));
+        }
+
         /// <summary>Blurs the background behind a close subject. Zero distance switches it off.</summary>
         public void Focus(float distance, float strength = 1)
         {
@@ -135,10 +156,10 @@ namespace Padel
             for (int s = -1; s <= 1; s += 2) { k.Paint = steel; k.Box(new Vector3(s * 9, 12.8f, 0), new Vector3(.2f, .2f, 48)); k.Paint = C(.030f, .042f, .070f); k.Box(new Vector3(s * 27, 6, 0), new Vector3(.6f, 14, 60)); k.Box(new Vector3(0, 6, s * 30), new Vector3(54, 14, .6f)); }
             k.Paint = C(.02f, .025f, .04f); k.At = Matrix4x4.TRS(new Vector3(0, 14, 0), Quaternion.Euler(180, 0, 0), Vector3.one); k.Box(Vector3.zero, new Vector3(54, .1f, 60)); k.At = Matrix4x4.identity;
             // light ribbons and upper tier behind the stands
-            for (int s = -1; s <= 1; s += 2) { k.Paint = C(.10f, .13f, .19f); k.Box(new Vector3(s * 19.6f, 2.2f, 0), new Vector3(1.4f, 4.4f, 40)); k.Paint = C(.25f, .75f, 1f, .35f); k.Box(new Vector3(s * 18.87f, 3.55f, 0), new Vector3(.04f, .10f, 40)); k.Paint = C(.86f, .95f, .20f, .4f); k.Box(new Vector3(s * 18.87f, 3.95f, 0), new Vector3(.04f, .05f, 40)); }
+            for (int s = -1; s <= 1; s += 2) { k.Paint = C(.10f, .13f, .19f); k.Box(new Vector3(s * 19.6f, 2.2f, 0), new Vector3(1.4f, 4.4f, 40)); k.Paint = C(.25f, .75f, 1f, .35f); k.Box(new Vector3(s * 18.87f, 3.55f, 0), new Vector3(.04f, .10f, 40)); }
             for (int s = -1; s <= 1; s += 2)
             {   // end walls: big screens and sponsor boards
-                k.Paint = C(.04f, .05f, .07f); k.Box(new Vector3(0, 7.2f, s * 24), new Vector3(13.4f, 5.0f, .3f)); k.Paint = C(.03f, .045f, .08f); k.Box(new Vector3(0, 1.05f, s * 20), new Vector3(23.4f, 1.1f, .08f)); k.Paint = C(.84f, .95f, .18f, .45f); k.Box(new Vector3(0, 1.62f, s * 20), new Vector3(23.4f, .05f, .10f)); Sign(root, new Vector3(0, 7.4f, s * 23.8f), s, "PADEL PRO", 210, 1.9f); for (int i = -2; i <= 2; i++) Sign(root, new Vector3(i * 4.7f, 1.05f, s * 19.94f), s, i % 2 == 0 ? "PADEL PRO" : "VOLEA", 100, .72f);
+                k.Paint = C(.04f, .05f, .07f); k.Box(new Vector3(0, 7.2f, s * 24), new Vector3(13.4f, 5.0f, .3f)); k.Paint = C(.03f, .045f, .08f); k.Box(new Vector3(0, 1.05f, s * 20), new Vector3(23.4f, 1.1f, .08f)); k.Paint = C(.20f, .62f, 1, .45f); k.Box(new Vector3(0, 1.62f, s * 20), new Vector3(23.4f, .04f, .10f)); Sign(root, new Vector3(0, 7.4f, s * 23.8f), s, "PADEL PRO", 210, 1.9f); for (int i = -1; i <= 1; i++) Sign(root, new Vector3(i * 7.8f, 1.05f, s * 19.94f), s, i == 0 ? "PADEL PRO" : "VOLEA", 100, .56f, Quiet);
                 k.Paint = C(.045f, .058f, .088f); k.Box(new Vector3(0, 2.3f, s * 25.5f), new Vector3(50, 4.6f, 2)); k.Paint = C(.3f, .7f, 1, .4f); k.Box(new Vector3(0, 4.66f, s * 24.4f), new Vector3(50, .07f, .07f));
             }
             // phones and camera flashes in the dark
@@ -159,8 +180,8 @@ namespace Padel
                 }
                 for (int s = -1; s <= 1; s += 2)
                 {   // lit boards in front of them
-                    k.Paint = C(.022f, .034f, .062f); k.Box(new Vector3(s * 12.62f, .46f, 0), new Vector3(.08f, .84f, 38)); k.Paint = C(.84f, .95f, .18f, .45f); k.Box(new Vector3(s * 12.62f, .90f, 0), new Vector3(.10f, .045f, 38)); k.Paint = C(.20f, .62f, 1, .40f); k.Box(new Vector3(s * 12.60f, .07f, 0), new Vector3(.10f, .035f, 38));
-                    var turn = new GameObject("Side boards").transform; turn.SetParent(root, false); turn.localRotation = Quaternion.Euler(0, 90, 0); for (int i = -3; i <= 3; i++) Sign(turn, new Vector3(i * 5.2f, .47f, s * 12.55f), s, i % 2 == 0 ? "VOLEA" : "PADEL PRO", 100, .58f);
+                    k.Paint = C(.022f, .034f, .062f); k.Box(new Vector3(s * 12.62f, .46f, 0), new Vector3(.08f, .84f, 38)); k.Paint = C(.20f, .62f, 1, .35f); k.Box(new Vector3(s * 12.62f, .90f, 0), new Vector3(.10f, .035f, 38));
+                    var turn = new GameObject("Side boards").transform; turn.SetParent(root, false); turn.localRotation = Quaternion.Euler(0, 90, 0); for (int i = -1; i <= 1; i++) Sign(turn, new Vector3(i * 9.5f, .47f, s * 12.55f), s, i == 0 ? "PADEL PRO" : "VOLEA", 100, .46f, Quiet);
                 }
                 Crowd last = null; foreach (var c in FindObjectsByType<Crowd>(FindObjectsSortMode.None)) if (c.ring == 0) last = c;
                 for (int q = 1; q < 3; q++) { var ring = new GameObject("Crowd ring " + q); ring.SetActive(false); ring.transform.SetParent(root, false); var people = ring.AddComponent<Crowd>(); people.ring = q; people.material = new Material(parts.crowd); people.material.SetColor("_BaseColor", q == 1 ? C(.17f, .20f, .28f) : C(.31f, .34f, .42f)); ring.SetActive(true); if (last) last.Join(people); last = people; }
@@ -170,11 +191,12 @@ namespace Padel
             var bm = new Material(parts.fx); bm.SetFloat("_Shape", 3); bm.SetFloat("_Add", 1); beams.Object("Beams", root, bm, false);
         }
 
+        static readonly Color Quiet = new Color(.72f, .82f, .95f, .75f);
         /// <summary>Lit lettering on a wall, readable from the court.</summary>
-        static void Sign(Transform root, Vector3 at, int side, string text, int size, float height)
+        static void Sign(Transform root, Vector3 at, int side, string text, int size, float height, Color? ink = null)
         {
             var g = new GameObject("Sign", typeof(RectTransform)); g.transform.SetParent(root, false); var c = g.AddComponent<Canvas>(); c.renderMode = RenderMode.WorldSpace; g.transform.localPosition = at; g.transform.localRotation = Quaternion.Euler(0, side > 0 ? 0 : 180, 0); g.transform.localScale = Vector3.one * (height / size / 1.2f);
-            Ui.Label(g.transform, text, size, new Color(.88f, .96f, .45f), TextAnchor.MiddleCenter, Vector2.one * .5f, Vector2.zero, new Vector2(size * 8, size * 1.4f), true);
+            Ui.Label(g.transform, text, size, ink ?? new Color(.88f, .96f, .45f), TextAnchor.MiddleCenter, Vector2.one * .5f, Vector2.zero, new Vector2(size * 8, size * 1.4f), true);
         }
 
         // ---------------------------------------------------------------- roof terrace, sunset
@@ -190,13 +212,12 @@ namespace Padel
                 for (int i = 0; i < 3; i++) { k.Planter(new Vector3(-14 + i * 14, 0, s * 21.6f), new Vector3(4.5f, .65f, 1.1f), r); }
                 foreach (var z in new[] { -19f, 19f }) k.Palm(new Vector3(s * 19.5f, 0, z), R(5, 6.5f), R(.3f, 1), r); k.Palm(new Vector3(s * 7.8f, 0, 21.2f), R(4.4f, 5.4f), .5f, r); k.Palm(new Vector3(s * 7.8f, 0, -21.2f), R(4.4f, 5.4f), .5f, r);
             }
-            // bar and lounge beyond the far end, water tanks and solar boilers behind the other one
+            // a bar and a lounge around a fire table beyond both ends
             foreach (var s in new[] { 1, -1 })
             {
-                k.Paint = C(.30f, .22f, .17f); k.Box(new Vector3(-13.5f, .55f, s * 17.5f), new Vector3(5.5f, 1.1f, .8f)); k.Paint = C(.92f, .88f, .80f); k.Box(new Vector3(-13.5f, 1.13f, s * 17.5f), new Vector3(5.8f, .06f, 1.0f)); k.Paint = C(.24f, .18f, .14f); foreach (var x in new[] { -16.4f, -10.6f }) foreach (var z in new[] { 16.4f, 20f }) k.Box(new Vector3(x, 1.5f, s * z), new Vector3(.12f, 3, .12f)); for (int i = 0; i < 16; i++) k.Box(new Vector3(-16.6f + i * .41f, 3.05f, s * 18.2f), new Vector3(.10f, .08f, 4.2f));
-                for (int i = 0; i < 6; i++) { k.Paint = C(1, .70f, .32f, .1f); k.Lathe(new Vector3(-16 + i, 2.35f, s * 17.5f), 8, new Vector2(.02f, -.12f), new Vector2(.09f, 0), new Vector2(.02f, .12f)); }
-                for (int i = 0; i < 3; i++) { k.Paint = C(.30f, .33f, .42f); k.Box(new Vector3(11 + i * 2.6f, .25f, s * 19.6f), new Vector3(2.0f, .5f, .9f)); k.Box(new Vector3(11 + i * 2.6f, .65f, s * 19.95f), new Vector3(2.0f, .5f, .25f)); } k.Paint = C(.36f, .26f, .18f); k.Box(new Vector3(13.6f, .22f, s * 18), new Vector3(1.6f, .44f, .8f));
-                k.Umbrella(new Vector3(16.8f, 0, s * 17.8f), 1.5f, C(.86f, .42f, .24f));
+                float yaw = s > 0 ? 0 : 180; Sets.Bar(k, new Vector3(-13.4f, 0, s * 18.3f), yaw, C(.16f, .19f, .24f), r); Spot(-13.4f, s * 15.4f, 6, 1.5f, .55f); Sign(root, new Vector3(-13.4f, 3.24f, s * 16.12f - s * 1.13f), s, "ROOF BAR", 100, .26f, C(1, .86f, .66f));
+                k.Paint = C(.34f, .30f, .32f); k.Box(new Vector3(12.9f, .006f, s * 18.4f), new Vector3(7.4f, .012f, 4.6f)); Sets.Sofa(k, new Vector3(12.6f, 0, s * 19.9f), yaw, 5, C(.62f, .60f, .60f), Sets.Coral, true); Sets.Sofa(k, new Vector3(12.9f, 0, s * 16.6f), yaw + 180, 3, C(.62f, .60f, .60f), Sets.Teal, false); Sets.Table(k, new Vector3(12.8f, 0, s * 18.2f), true); Spot(12.6f, s * 19.7f, 2.9f, 1.0f, .55f, 0, .016f); Spot(12.9f, s * 16.7f, 1.9f, .9f, .55f, 0, .016f); Spot(12.8f, s * 18.2f, 1.1f, .75f, .5f, 0, .016f);
+                k.Umbrella(new Vector3(17.6f, 0, s * 18.4f), 1.6f, Sets.Coral); Spot(17.6f, s * 18.4f, .7f, .7f, .4f); for (int i = -4; i <= 4; i++) if (i != 0) Sets.Bollard(k, new Vector3(i * 2.3f, 0, s * 15.2f), true); for (int i = 0; i < 3; i++) Spot(-14 + i * 14, s * 21.6f, 2.9f, 1.1f, .6f);
             }
             // strings of bulbs between masts
             var masts = new[] { new Vector3(-17.5f, 0, -15), new Vector3(-17.5f, 0, 15), new Vector3(17.5f, 0, 15), new Vector3(17.5f, 0, -15) }; foreach (var m in masts) { k.Paint = C(.10f, .10f, .12f); k.Lathe(m, 8, new Vector2(.06f, 0), new Vector2(.05f, 6.6f)); }
@@ -217,7 +238,11 @@ namespace Padel
                 bool tower = z < 330 && R(0, 1) < (side > 110 ? .11f : z < 0 ? .05f : 0f); float top = tower ? R(2, 60) * (side > 170 || z < -120 ? 1 : .5f) : street + R(13, 27); if (near < 90 && !tower) top = Mathf.Min(top, -16); House(x, z, tower ? R(15, 24) : R(15, 22), tower ? R(15, 24) : R(15, 22), top, tower);
             }
             House(-105, 330, 34, 20, 26, true); House(-52, 372, 42, 18, 12, true); House(96, 356, 30, 22, 34, true); House(150, 300, 24, 24, 62, true); House(-172, 262, 26, 26, 74, true);
-            var cm = new Material(parts.city); cm.SetColor("_Haze", C(.96f, .56f, .40f)); cm.SetFloat("_HazeFar", 620); cm.SetColor("_Sun", C(1.15f, .62f, .36f)); cm.SetColor("_Shade", C(.36f, .32f, .46f)); cm.SetFloat("_Lights", .13f); cm.SetColor("_LightColor0a", C(1.5f, .92f, .45f)); cm.SetColor("_Glass", C(.16f, .17f, .26f)); c.Object("City", root, cm, false);
+            {   // a round, a three-cornered and a square tower stand together
+                float Glass(float from) { for (float q = from; ; q += .003f) if (Mathf.Repeat(q * 97 * .37f, 1) > .55f) return q; } Vector2[] Ring(int n, float rad, float turn) { var p = new Vector2[n]; for (int i = 0; i < n; i++) { float a = turn + i * 2 * Mathf.PI / n; p[i] = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * rad; } return p; }
+                foreach (var (at, rad, n, up, turn, q) in new[] { (new Vector3(118, 0, 236), 17f, 20, 96f, 0f, .11f), (new Vector3(166, 0, 250), 23f, 3, 84f, .5f, .17f), (new Vector3(146, 0, 204), 20f, 4, 76f, .9f, .23f), (new Vector3(-150, 0, -210), 17f, 20, 90f, 0f, .14f), (new Vector3(-205, 0, -196), 20f, 4, 70f, .6f, .20f) }) { c.Paint = C(.80f, .80f, .82f, Glass(q)); Sets.Tower(c, at, street, up, Ring(n, rad, turn)); c.Paint = C(.70f, .70f, .74f, Glass(q)); Sets.Tower(c, at, up, up + 5, Ring(n, rad * .6f, turn)); }
+            }
+            var cm = new Material(parts.city); cm.SetColor("_Haze", C(.80f, .46f, .44f)); cm.SetFloat("_HazeFar", 1700); cm.SetColor("_Sun", C(1.45f, .74f, .40f)); cm.SetColor("_Shade", C(.29f, .30f, .50f)); cm.SetFloat("_Lights", .15f); cm.SetColor("_LightColor0a", C(1.5f, .92f, .45f)); cm.SetColor("_Glass", C(.16f, .17f, .26f)); c.Object("City", root, cm, false);
             var g = new MeshKit { Paint = C(.24f, .22f, .24f) }; g.Box(new Vector3(0, street - .5f, 0), new Vector3(1000, 1, 960)); for (int i = 0; i < 900; i++) { float x = R(-420, 420), z = R(-360, 440); if (Mathf.Abs(x) < 24 && Mathf.Abs(z) < 26) continue; float w = R(3, 6.5f); g.Paint = Color.Lerp(C(.11f, .17f, .09f), C(.25f, .27f, .12f), R(0, 1)); g.Lathe(new Vector3(x, street, z), 6, new Vector2(w * .3f, 2), new Vector2(w, 5), new Vector2(w * .75f, 8.5f), new Vector2(0, 10)); }
             g.Paint = C(.82f, .66f, .48f); g.Box(new Vector3(0, street - .3f, 500), new Vector3(1600, 1, 60)); g.Object("Streets", root, Prop(4, .1f, Color.white), false); Sea(root, 528, street - .2f, C(.05f, .09f, .17f), C(1.0f, .56f, .40f), C(1, .55f, .26f), C(1.0f, .54f, .32f), 2600);
         }
@@ -231,22 +256,25 @@ namespace Padel
         // ---------------------------------------------------------------- beach club, noon
         void BuildBeach(Transform root)
         {
-            var r = new Random(21); float R(float a, float b) => a + (b - a) * (float)r.NextDouble(); var sand = new MeshKit { Paint = C(.86f, .74f, .56f) };
-            const int nx = 44, nz = 34; float Y(float x, float z) { float o = Mathf.Max(Mathf.Abs(x) - 21, Mathf.Abs(z) - 19); return o < 0 ? -.12f : -.10f + Mathf.Clamp01(o / 8) * (Mathf.PerlinNoise(x * .07f + 9, z * .07f + 4) * 1.1f - .28f) - Mathf.Clamp01((z - 44) / 26) * 2.4f; }
+            var r = new Random(21); float R(float a, float b) => a + (b - a) * (float)r.NextDouble(); var sand = new MeshKit { Paint = C(.80f, .67f, .49f) };
+            const int nx = 44, nz = 34; float Y(float x, float z) { float o = Mathf.Max(Mathf.Abs(x) - 23, Mathf.Abs(z) - 28); return o < 0 ? -.12f : -.10f + Mathf.Clamp01(o / 8) * (Mathf.PerlinNoise(x * .07f + 9, z * .07f + 4) * 1.1f - .28f) - Mathf.Clamp01((z - 44) / 26) * 2.4f; }
             for (int i = 0; i < nx; i++) for (int j = 0; j < nz; j++) { float x0 = -154 + i * 7, z0 = -150 + j * 7, x1 = x0 + 7, z1 = z0 + 7; sand.Quad(new Vector3(x0, Y(x0, z0), z0), new Vector3(x0, Y(x0, z1), z1), new Vector3(x1, Y(x1, z1), z1), new Vector3(x1, Y(x1, z0), z0), Vector2.zero); }
-            sand.Object("Sand", root, Prop(3, .04f, Color.white), false); var deck = new MeshKit { Paint = C(.74f, .60f, .44f) }; deck.Box(new Vector3(0, -.09f, 0), new Vector3(40, .16f, 36)); deck.Object("Boardwalk", root, Prop(1, .18f, Color.white), false);
-            var k = new MeshKit(); var cloth = new[] { C(.93f, .42f, .24f), C(.14f, .55f, .66f), C(.95f, .74f, .22f), C(.90f, .32f, .46f) };
-            for (int i = 0; i < 26; i++) { int s = i % 2 * 2 - 1; float x = s * R(24, 60), z = R(-40, 46); k.Palm(new Vector3(x, Y(x, z) - .1f, z), R(5.5f, 9.5f), R(.5f, 2.2f), r); }
-            for (int i = 0; i < 7; i++) { float x = -18 + i * 6; if (i != 3) k.Palm(new Vector3(x, -.1f, 20.5f + R(0, 2.5f)), R(5, 7.5f), R(.3f, 1.4f), r); k.Palm(new Vector3(x + 1, -.1f, -21 - R(0, 3)), R(5, 7.5f), R(.3f, 1.4f), r); }
-            for (int i = 0; i < 9; i++) for (int j = 0; j < 2; j++) { float x = -32 + i * 8 + R(-.6f, .6f), z = 29 + j * 8 + R(-.5f, .5f); var p = new Vector3(x, Y(x, z), z); var col = cloth[(i + j) % 4]; k.Umbrella(p, 1.6f, col); k.Lounger(p + new Vector3(-1, 0, .1f), 180 + R(-6, 6), C(.95f, .93f, .88f)); k.Lounger(p + new Vector3(1, 0, -.1f), 180 + R(-6, 6), col); }
+            sand.Object("Sand", root, Prop(3, .04f, Color.white), false); var deck = new MeshKit { Paint = C(.39f, .265f, .175f) }; deck.Box(new Vector3(0, -.09f, 0), new Vector3(40, .16f, 36)); deck.Object("Boardwalk", root, Prop(1, .18f, Color.white), false);
+            var k = new MeshKit(); var white = C(.95f, .93f, .88f);
+            k.Paint = C(.30f, .205f, .135f); foreach (int s in new[] { -1, 1 }) { k.Box(new Vector3(0, .01f, s * 17.9f), new Vector3(40.2f, .07f, .24f)); k.Box(new Vector3(s * 20, .01f, 0), new Vector3(.24f, .07f, 36)); for (int i = 0; i < 9; i++) if (Mathf.Abs(i - 4) > 1) Sets.Bollard(k, new Vector3(-19.2f + i * 4.8f, 0, s * 17.3f), false); }
+            for (int i = 0; i < 20; i++) { int s = i % 2 * 2 - 1; float x = s * R(25, 62), z = R(-40, 46); k.Palm(new Vector3(x, Y(x, z) - .1f, z), R(5.5f, 9.5f), R(.5f, 2.2f), r); }
+            foreach (int s in new[] { -1, 1 }) foreach (var x in new[] { -19.6f, -7.1f, 6.9f, 19.4f }) { var p = new Vector3(x + R(-.3f, .3f), -.1f, s * R(20.2f, 21.4f)); k.Palm(p, R(5.2f, 7.4f), R(.3f, 1.3f), r); Spot(p.x, p.z, .6f, .6f, .6f, 0, -.07f); }
+            for (int i = 0; i < 9; i++) for (int j = 0; j < 2; j++) { float x = -32 + i * 8 + R(-.6f, .6f), z = 29 + j * 8 + R(-.5f, .5f); var p = new Vector3(x, Y(x, z), z); var col = j == 0 ? Sets.Coral : Sets.Teal; k.Umbrella(p, 1.7f, col); k.Lounger(p + new Vector3(-1, 0, .1f), 180 + R(-4, 4), white); k.Lounger(p + new Vector3(1, 0, -.1f), 180 + R(-4, 4), white); }
             foreach (var s in new[] { 1, -1 })
-            {   // beach hut, flags, surf boards and low hedges
-                k.Paint = C(.62f, .45f, .28f); k.Box(new Vector3(-24.5f, 1.35f, s * 22), new Vector3(6, 2.7f, 4)); k.Paint = C(.20f, .14f, .10f); k.Box(new Vector3(-24.5f, 1.5f, s * 19.96f), new Vector3(4.4f, 1.3f, .06f)); k.Paint = C(.80f, .66f, .40f); for (int i = 0; i < 5; i++) k.Lathe(new Vector3(-24.5f, 2.6f + i * .36f, s * 22), 14, new Vector2(4.6f - i * .85f, 0), new Vector2(3.7f - i * .85f, .55f)); k.Paint = C(.95f, .95f, .92f); k.Box(new Vector3(-24.5f, 2.35f, s * 19.7f), new Vector3(5, .5f, .06f));
-                for (int i = 0; i < 5; i++) { k.Paint = cloth[i % 4]; k.At = Matrix4x4.TRS(new Vector3(-19.6f + i * .75f, 1.15f, s * 20.4f), Quaternion.Euler(-10 * s, 0, 0), new Vector3(.30f, 1.25f, .05f)); k.Lathe(Vector3.zero, 12, new Vector2(.05f, -1), new Vector2(.75f, -.7f), new Vector2(1, 0), new Vector2(.7f, .7f), new Vector2(.05f, 1)); k.At = Matrix4x4.identity; }
-                for (int i = 0; i < 7; i++) { float x = -15 + i * 5; k.Paint = C(.92f, .92f, .92f); k.Lathe(new Vector3(x, 0, s * 19.3f), 6, new Vector2(.03f, 0), new Vector2(.03f, 4.6f)); k.Paint = cloth[i % 4]; for (int j = 0; j < 4; j++) { float a = j * .28f, b = a + .28f; k.Quad(new Vector3(x + a, 3.0f, s * 19.3f), new Vector3(x + b, 3.0f, s * 19.3f), new Vector3(x + b, 4.55f, s * 19.3f), new Vector3(x + a, 4.55f, s * 19.3f), Vector2.one, new Vector4(.4f * j + .01f, .4f * j + .4f, .4f * j + .4f, .4f * j)); } }
+            {   // bar, cabanas, the lifeguard's tower, surf boards and low hedges
+                float yaw = s > 0 ? 0 : 180; const float low = -.10f; Sets.Bar(k, new Vector3(-13.4f, low, s * 23.0f), yaw, C(.86f, .82f, .74f), r); Sign(root, new Vector3(-13.4f, 3.14f, s * 19.69f), s, "BEACH BAR", 100, .26f, C(1, .95f, .84f)); Spot(-13.4f, s * 20.3f, 6, 1.4f, .5f, 0, -.07f);
+                Sets.Cabana(k, new Vector3(-2.6f, low, s * 23.2f), yaw, Sets.Coral); Sets.Cabana(k, new Vector3(2.6f, low, s * 23.2f), yaw, Sets.Teal); Sets.Lifeguard(k, new Vector3(13.4f, low, s * 25.2f), yaw, Sets.Coral); foreach (var x in new[] { -2.6f, 2.6f }) Spot(x, s * 23.2f, 2.3f, 2.3f, .6f, 0, -.07f); Spot(13.4f, s * 25.2f, 2.4f, 2.4f, .5f, 0, -.07f);
+                k.Paint = Sets.Teak; k.Box(new Vector3(17.6f, .85f, s * 20.62f), new Vector3(3.6f, .08f, .08f)); foreach (var x in new[] { 15.9f, 19.3f }) k.Box(new Vector3(x, .45f, s * 20.62f), new Vector3(.08f, .95f, .08f));
+                for (int i = 0; i < 5; i++) { k.Paint = i % 3 == 0 ? Sets.Coral : i % 3 == 1 ? white : Sets.Teal; k.At = Matrix4x4.TRS(new Vector3(16.2f + i * .70f, 1.10f, s * 20.4f), Quaternion.Euler(-10 * s, 0, 0), new Vector3(.27f, 1.2f, .05f)); k.Lathe(Vector3.zero, 12, new Vector2(.05f, -1), new Vector2(.75f, -.7f), new Vector2(1, 0), new Vector2(.7f, .7f), new Vector2(.05f, 1)); k.At = Matrix4x4.identity; } Spot(17.6f, s * 20.5f, 2.2f, .7f, .55f, 0, -.07f); for (int i = 0; i < 4; i++) Spot(-16.5f + i * 11, s * 18.8f, 2.6f, 1.0f, .6f, 0, -.07f);
                 for (int i = 0; i < 4; i++) k.Planter(new Vector3(-16.5f + i * 11, 0, s * 18.8f), new Vector3(4, .5f, .9f), r);
             }
-            k.Object("Club", root, Prop(0, .12f, Color.white, 2, .22f, true));
+            Sets.Rocks(k, new Vector3(-96, -1.2f, 92), new Vector3(-20, -1.2f, 90), 36, r); Sets.Rocks(k, new Vector3(18, -1.2f, 90), new Vector3(92, -1.2f, 93), 36, r); k.Object("Club", root, Prop(0, .12f, Color.white, 2, .22f, true));
+            var town = new MeshKit(); for (int i = 0; i < 13; i++) { float x = -168 + i * 28 + R(-3, 3); Sets.Hotel(town, new Vector3(x, -.5f, -R(112, 126)), R(15, 21), R(12, 16), r.Next(6, 16), R(-5, 5), Color.Lerp(C(.93f, .91f, .86f), C(.84f, .77f, .67f), R(0, 1)), R(0, 1)); } foreach (int s in new[] { -1, 1 }) for (int i = 0; i < 4; i++) Sets.Hotel(town, new Vector3(s * R(118, 134), -.5f, -88 + i * 27), R(14, 19), R(12, 15), r.Next(5, 13), 90 + R(-5, 5), Color.Lerp(C(.93f, .91f, .86f), C(.86f, .80f, .70f), R(0, 1)), R(0, 1)); town.Object("Hotels", root, Prop(0, .30f, Color.white, 0), false);
             // sails and a headland far away
             var f = new MeshKit(); for (int i = 0; i < 9; i++) { float x = R(-330, 330), z = R(180, 520); f.Paint = C(.96f, .97f, .98f); f.Quad(new Vector3(x, -1, z), new Vector3(x, 13, z), new Vector3(x, 13, z), new Vector3(x + 6, 0, z), Vector2.zero); f.Quad(new Vector3(x - .4f, -1, z), new Vector3(x - 4, 0, z), new Vector3(x - .4f, 11, z), new Vector3(x - .4f, 11, z), Vector2.zero); f.Paint = C(.30f, .20f, .16f); f.Box(new Vector3(x, -1.7f, z), new Vector3(9, 1.2f, 2)); }
             for (int i = 0; i < 40; i++) { float a = i / 39f; f.Paint = Color.Lerp(C(.40f, .47f, .50f), C(.55f, .62f, .66f), a); f.Lathe(new Vector3(-820 + i * 15, -8, 620 + i * 9), 7, new Vector2(60 * (1 - a) + 12, 0), new Vector2(40 * (1 - a) + 6, 36 * (1 - a) + 5), new Vector2(0, 52 * (1 - a) + 7)); }

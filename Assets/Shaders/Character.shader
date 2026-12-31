@@ -143,18 +143,19 @@ Shader "Padel/Character"
             #endif
                 if (!front && dot(n, v) < 0) n = -n;
             #if defined(_KIND_SKIN) || defined(_KIND_CLOTH)
-                half3 nt = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), _BumpScale); half3 nn = normalize(nt.x * t + nt.y * bt + nt.z * n);
+                half3 nt = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), _BumpScale); half3 nn = normalize(nt.x * t + nt.y * bt + nt.z * n); ao = lerp(.62, 1, saturate((nt.z - .72) * 4.2));      // folds of skin and cloth hold less light
             #else
                 half3 nn = n;
             #endif
                 Light m = GetMainLight(TransformWorldToShadowCoord(i.ws)); half sh = m.shadowAttenuation; half3 h = SafeNormalize(m.direction + v); half nlr = dot(nn, m.direction), nl = saturate(nlr), nh = saturate(dot(nn, h)), fr = Pow4(1 - saturate(dot(nn, v))); half3 c;
             #if defined(_KIND_SKIN)
-                half3 w = _Scatter * half3(.46, .17, .09), dif = saturate((lerp(nlr, dot(n, m.direction), .35) + w) / (1 + w)); dif *= dif * .35 + .65; half3 sd = half3(sh * .5 + sqrt(sh) * .5, sh, sh); c = col * dif * sd + (pow(nh, 18) * .055 + fr * .05) * nl * sh * _Specular * 2.4;
+                half3 w = _Scatter * half3(.46, .17, .09), dif = saturate((lerp(nlr, dot(n, m.direction), .35) + w) / (1 + w)); dif *= dif * .35 + .65; half3 sd = half3(sh * .5 + sqrt(sh) * .5, sh, sh); half oil = saturate(1.25 - SAMPLE_TEXTURE2D(_RoughMap, sampler_BaseMap, i.uv).g * _Roughness); half pw = lerp(12, 46, oil);
+                c = col * dif * sd * lerp(1, ao, .5) + (pow(nh, pw) * (pw + 8) * .0034 * (.45 + oil) + fr * .06) * nl * sh * _Specular * 2.4; half rl = saturate(dot(nn, _PadelRim.xyz)); c += _PadelRimCol.rgb * pow(saturate(dot(nn, SafeNormalize(_PadelRim.xyz + v))), pw) * (pw + 8) * .0030 * rl * _Specular;
             #elif defined(_KIND_HAIR)
                 half r = Hash(floor(float2(i.uv.x * 240, 3))); col *= .72 + .5 * r; half a = dot(normalize(bt + n * ((r - .5) * .16 + .2)), h), p = pow(saturate(sqrt(saturate(1 - a * a))), 26); ao = lerp(.45, 1, saturate(i.uv.y < 0 ? 1 : 1.15 - i.uv.y * .8));
                 c = (col * lerp(nl, saturate((nlr + .45) / 1.45), .65) + p * .5 * _Specular * _Tint2.rgb * saturate(nlr * 1.6 + .3)) * lerp(.10, 1, sh);
             #elif defined(_KIND_EYE)
-                c = (col * saturate((nlr + .30) / 1.30) + min(pow(nh, 300) * 5, 4) * _Specular) * sh; ao = .8;
+                half lid = lerp(.52, 1, saturate(.94 - n.y * 1.15)); col *= lid * 1.12; sh = lerp(.60, 1, sh); half3 up = normalize(v + half3(.22, .55, 0)); c = (col * saturate((nlr + .55) / 1.55) + min(pow(nh, 300) * 5, 4) * _Specular) * sh; c += pow(saturate(dot(n, up)), 420) * .75 * (i.amb + .35);      // the upper lid shades the eye, the sky leaves a small light in it
             #else
                 c = (col * (saturate((nlr + .12) / 1.12) + fr * .45 * (nl * .7 + .3)) + pow(nh, 10) * .05 * nl * _Specular) * sh;
             #endif

@@ -2,8 +2,8 @@ PADEL PRO - WINDOWS
 
 1. Right-click the ZIP file, then Extract All.
 2. In the new folder, double-click Padel.exe. If Windows shows a blue screen: More info, then Run anyway. It appears because the game has no paid signature.
-3. Playing online: Windows, Mac, Android and the browser play together, and both sides need version 1.12. One player chooses Friends > Create a game and sends the code or the link. The other one chooses Friends > Join with a code, or opens the link in a browser.
+3. Playing online: Windows, Mac, Android and the browser play together, and both sides need version 1.13. One player chooses Friends > Create a game and sends the code or the link. The other one chooses Friends > Join with a code, or opens the link in a browser.
 4. If the Windows firewall asks, click Allow.
-5. Three buttons: hit (A on the controller, Space on the keyboard), lob (Y or L) and smash (X or K). While you hold one, your player runs to the ball and the stick aims.
+5. Three buttons: hit (A on the controller, Space on the keyboard), lob (Y or L) and smash (X or K). While you hold one, your player runs to the ball and the stick aims. A dot on the other side shows where your shot will land. It turns green when it is time to let go.
 6. Soft shot: hold R1 on the controller or F on the keyboard, move the target, let go.
 7. Special shots: get them on the Skills page with stars earned by playing, and learn the technique. They have no button: a plain hit becomes one when the ball and your aim fit, for example off your own wall when you aim backwards.

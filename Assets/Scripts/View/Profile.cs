@@ -24,7 +24,7 @@ namespace Padel
         public static int Effects { get => I("effects", 9); set => I("effects", 0, Mathf.Clamp(value, 0, 10)); }
         public static int Fans { get => I("fans", 7); set => I("fans", 0, Mathf.Clamp(value, 0, 10)); }
         public static bool Shake { get => I("shake", 1) == 1; set => I("shake", 0, value ? 1 : 0); }
-        /// <summary>The circle on the far court that shows where the ball will land. The mark of the soft shot stays in any case.</summary>
+        /// <summary>The point on the far court that shows where the ball will land. The mark of the soft shot stays in any case.</summary>
         public static bool Circle { get => I("circle", 1) == 1; set => I("circle", 0, value ? 1 : 0); }
         public static bool Hints { get => I("hints", 1) == 1; set => I("hints", 0, value ? 1 : 0); }
         public static bool Replays { get => I("highlights", 0) == 1; set => I("highlights", 0, value ? 1 : 0); }
@@ -80,11 +80,13 @@ namespace Padel
         static readonly bool Light = Application.platform == RuntimePlatform.OSXPlayer && (SystemInfo.graphicsDeviceName.Contains("Intel") || SystemInfo.graphicsDeviceName == "Apple M1" || SystemInfo.graphicsDeviceName == "Apple M2");
         public static int Quality { get => I("quality", Application.isMobilePlatform ? 0 : Web || Light ? 1 : 2); set => I("quality", 0, (value % 4 + 4) % 4); }
         public static bool Rumble { get => I("rumble", 1) == 1; set => I("rumble", 0, value ? 1 : 0); }
+        /// <summary>The own player was put together once. From then on the game opens on the home page.</summary>
+        public static bool Ready { get => I("ready", 0) == 1 || Matches > 0 || I("who", -1) >= 0; set => I("ready", 0, value ? 1 : 0); }
         public static bool Taught { get => I("taught", 0) == 1; set => I("taught", 0, value ? 1 : 0); }
         // tournament: the stage to play next, or -1
         public static int Cup { get => I("cup", -1); set => I("cup", 0, value); }
         public static readonly string[] Stages = { "Quarter-final", "Semi-final", "Final" }; public static readonly int[] StageVenue = { Padel.Venue.Beach, Padel.Venue.Roof, Padel.Venue.Arena }; public static readonly float[] StageSkill = { .25f, .55f, .85f };
-        public static void Record(MatchSim m, bool won) { Matches++; if (won) Wins++; LongestRally = Mathf.Max(LongestRally, m.LongestRally); Fastest = Mathf.Max(Fastest, Mathf.RoundToInt(m.FastestKmh)); Save(); }
+        public static void Record(MatchSim m, bool won) { Matches++; if (Matches == 3) Hints = false; /* the keys are known by now */ if (won) Wins++; LongestRally = Mathf.Max(LongestRally, m.LongestRally); Fastest = Mathf.Max(Fastest, Mathf.RoundToInt(m.FastestKmh)); Save(); }
         public static void Save() { if (!Frozen) PlayerPrefs.Save(); }
         /// <summary>The automatic check runs on clean values and never touches the user's own.</summary>
         public static bool Frozen;

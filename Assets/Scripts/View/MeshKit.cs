@@ -13,6 +13,8 @@ namespace Padel
             int k = v.Count; var q = new[] { a, b, d, e }; var no = At.MultiplyVector(Vector3.Cross(b - a, e - a)).normalized; var u = new[] { Vector2.zero, new Vector2(size.x, 0), size, new Vector2(0, size.y) };
             for (int i = 0; i < 4; i++) { v.Add(At.MultiplyPoint3x4(q[i])); n.Add(no); uv.Add(wind != default ? new Vector2(0, wind[i]) : u[i]); c.Add(Paint); } t.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 3 });
         }
+        /// <summary>A flat piece that fades out from the edge a-b to the edge e-d.</summary>
+        public void Fade(Vector3 a, Vector3 b, Vector3 d, Vector3 e, float dark) { Paint = new Color(0, 0, 0, dark); Quad(a, b, d, e, Vector2.one); var none = new Color(0, 0, 0, 0); c[c.Count - 1] = c[c.Count - 2] = none; }
         /// <summary>Axis-aligned box. metres: uv in metres for the city shader, otherwise uv stays zero (no wind).</summary>
         public void Box(Vector3 mid, Vector3 s, bool metres = false, float yaw = 0)
         {

@@ -10,9 +10,9 @@ A 3D padel game built with Unity, for Windows, Mac, Android and the browser, wit
 
 ## Controls
 
-Hold a shot button to charge and release to hit. A power bar appears next to the player. Its green zone (78%–93%) is the most accurate, and overcharging costs accuracy. Releasing locks power only, so you can keep changing direction until contact. From the moment you press, your player runs to the ball, and the stick or the arrows only aim. Without a press the player neither runs to the ball nor hits, and you can move them yourself. You can run again right after contact. If you run away from the ball, your partner takes it. There are three buttons: hit, lob and smash. The smash needs a high ball. When the ball is too low it becomes a bandeja, a bajada or a full-force hit, faster but with a little more risk.
+Hold a shot button to charge and release to hit. A power bar appears next to the player. A full bar is the most accurate, and holding longer costs nothing. Releasing locks power only, so you can keep changing direction until contact. From the moment you press, your player runs to the ball, and the stick or the arrows only aim. Without a press the player neither runs to the ball nor hits, and you can move them yourself. You can run again right after contact. If you run away from the ball, your partner takes it. There are three buttons: hit, lob and smash. The smash needs a high ball. When the ball is too low it becomes a bandeja, a bajada or a full-force hit, faster but with a little more risk.
 
-Position decides: standing far from the ring makes the shot less accurate, and if you do not get there you do not hit. Pressing slightly early or late still becomes a shot. Without a press there is no shot, and the point is lost. In practice mode the timing stays strict.
+Position decides: standing far from the ball makes the shot less accurate, and if you do not get there you do not hit. Pressing slightly early or late still becomes a shot. Without a press there is no shot, and the point is lost. In practice mode the timing stays strict.
 
 **Planned soft shot:** hold RB (the R1 button), or F on the keyboard. A red target opens on the opponents' court. Move it with the aim controls and release. A green dot in the middle of the target means no opponent will get there, yellow means maybe, and red means an opponent is close. Opponents react late to this shot, and those who are far away do not make it. Off a very fast ball the shot is harder and can end in the net.
 
@@ -36,9 +36,9 @@ Position decides: standing far from the ring makes the shot less accurate, and i
 
 **A second gamepad** controls the partner's timing and aim. The partner keeps running on its own.
 
-**Touch screen:** a joystick on the left and one racket button on the right. Hold the racket, drag and release: no drag is a hit, up is a lob and down is a smash. You can change the shot while charging without losing power. **Soft shot to an exact spot:** touch the opponents' court, drag the target and lift your finger.
+**Touch screen:** a joystick on the left and two buttons on the right, as in a football game: a large Hit button and a Smash button beside it. Hold a button and you run to the ball, let go as it arrives. Slide up from Hit for a lob, or over to Smash; the power is kept. **Soft shot to an exact spot:** touch the opponents' court, drag the target and lift your finger.
 
-The yellow mark shows where the ball will land: a wide ring closes on it, and the ball bounces when the two meet. The thin white ring is where to stand. The red target on the opponents' court is the target of your shot, with a dashed line for the path of the ball. It appears only while you hold a shot button.
+A small point shows where the ball will land. While you hold a shot button, a point on the opponents' court shows where your shot will go: white while loading, green at the best moment to let go. Holding longer costs nothing. Letting go loaded, just before the ball arrives, gives a faster and more exact shot.
 
 ## Features
 
@@ -53,7 +53,7 @@ The yellow mark shows where the ball will land: a wide ring closes on it, and th
 | Practice and challenge | A six-step tutorial, groundstrokes, smash, bandeja, bajada, por tres and a target challenge with a high score |
 | Special shots | Stars earned by playing, three shots and a technique lesson for each |
 | Players | Change your player, names and outfit colors |
-| Settings | Volume, quality, three cameras, game speed (normal by default, fast, very fast), the ring that shows where the ball will land, vibration, replay (off by default) and full screen |
+| Settings | Volume, quality, three cameras, game speed (normal by default, fast, very fast), the point that shows where the ball will land, vibration, replay (off by default) and full screen |
 | Online play | Two devices, any mix of Windows, Mac, browser and Android, in one home or two: against each other with partners, one on one, or together against the computer |
 
 The three venues are the Central Arena (night), Tel Aviv Rooftop (sunset) and the Beach Club (day).
@@ -125,4 +125,4 @@ Motion is based on 100STYLE (Mason, Starke, Komura 2022, CC BY 4.0) and the head
 
 - When both opponents are at the net, a regular shot with no direction becomes a lob. Aiming with the arrows or stick keeps it a regular shot. Your partner and the opponents lob in this situation too.
 - Opponents aim more balls at your player, and a ball between you and your partner is yours.
-- On touch screens there is a large two-column menu, a back button, and one racket button for the three shots. The ring around the button turns green when it is time to release.
+- On touch screens there is a large two-column menu, a back button, and two shot buttons, Hit and Smash. The ring around the button turns green when it is loaded.

@@ -44,7 +44,7 @@ namespace Padel
             Transform B(string n) => bones.TryGetValue(n, out var t) ? t : throw new Exception($"{name}: bone {n} is missing");
             Racket = B("Racket"); upper = B("RightArm"); fore = B("RightForeArm"); hand = B("RightHand"); LeftHand = B("LeftHand"); foreL = B("LeftForeArm"); Head = B("Head"); hips = B("Hips"); spine = B("Spine"); eyeL = B("EyeL"); eyeR = B("EyeR");
             armL = B("LeftArm"); narrow = bones.ContainsKey("Shirt"); armR = upper.localPosition * .80f; armLRest = armL.localPosition * .80f;
-            var ln = new[] { "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase", "RightUpLeg", "RightLeg", "RightFoot", "RightToeBase" }; for (int i = 0; i < 8; i++) legs[i] = B(ln[i]);
+            var ln = new[] { "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase", "RightUpLeg", "RightLeg", "RightFoot", "RightToeBase" }; for (int i = 0; i < 8; i++) legs[i] = B(ln[i]); gameObject.AddComponent<Footing>().Set(legs[2], legs[3], legs[6], legs[7], hips);
             var inv = Quaternion.Inverse(transform.rotation) * transform.rotation; headFwd = Quaternion.Inverse(Head.rotation) * transform.rotation * inv;
             eyeFwdL = Quaternion.Inverse(eyeL.rotation) * transform.rotation; eyeFwdR = Quaternion.Inverse(eyeR.rotation) * transform.rotation; eyeRestL = eyeL.localRotation; eyeRestR = eyeR.localRotation;
             foreach (var m in GetComponentsInChildren<MeshRenderer>()) if (m.name.StartsWith("Sides")) fine.Add(m);

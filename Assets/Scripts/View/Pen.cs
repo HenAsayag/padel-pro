@@ -54,7 +54,7 @@ namespace Padel
     /// Under it a thin line for the breath while sprinting. The name of a chosen shot stands above it.</summary>
     public class Gauge : Pen
     {
-        public Camera Eye; public Vector3 Head; public float Side = 1, Charge, Show, Breath = 1, BreathShow; public bool Soft, Over; Text label; float unit = 1; string told = "";
+        public Camera Eye; public Vector3 Head; public float Side = 1, Charge, Show, Breath = 1, BreathShow; public bool Soft; Text label; float unit = 1; string told = "";
         static readonly Color Back = new Color(.03f, .035f, .05f, .82f), Weak = new Color(.52f, .46f, .10f), Warm = new Color(1f, .93f, .28f), Good = new Color(.28f, .96f, .36f), Much = new Color(1f, .30f, .20f);
         public static Gauge Make(Camera eye, Transform page)
         {
@@ -64,21 +64,20 @@ namespace Padel
         /// <summary>What is seen this frame. word: the chosen shot, or nothing.</summary>
         public void Step(bool play, Athlete me, string word, float dt)
         {
-            bool load = play && me.Preparing, wait = play && !load && (me.Pending > 0 || me.Swing != Swing.None && !me.SwingHit) && Show > 0; if (load) { Charge = me.Charge; Soft = me.Ask == Ask.Drop; Over = !Soft && me.Over > .12f; }
+            bool load = play && me.Preparing, wait = play && !load && (me.Pending > 0 || me.Swing != Swing.None && !me.SwingHit) && Show > 0; if (load) { Charge = me.Charge; Soft = me.Ask == Ask.Drop; }
             Show = Mathf.MoveTowards(Show, load || wait ? 1 : 0, dt * (load ? 12 : 4)); Breath = play ? me.Breath : 1; BreathShow = Mathf.MoveTowards(BreathShow, play && Breath < .985f ? 1 : 0, dt * 6); if (!play) Show = BreathShow = 0;
-            bool on = Show > 0 || BreathShow > 0; if (gameObject.activeSelf != on) gameObject.SetActive(on); if (!on) return; if (load) told = word; Ui.Put(label, told); label.color = new Color(1, 1, 1, Show); unit = UnityEngine.Screen.height / 900f * (Ui.Touch ? 1.2f : 1); int size = Mathf.RoundToInt(21 * unit); if (label.fontSize != size) label.fontSize = size; SetVerticesDirty();
+            bool on = Show > 0 || BreathShow > 0; if (gameObject.activeSelf != on) gameObject.SetActive(on); if (!on) return; if (load) told = word; Ui.Put(label, told); label.color = new Color(1, 1, 1, Show); unit = UnityEngine.Screen.height / 900f * (Ui.Touch ? 1.2f : 1); int size = Mathf.RoundToInt(19 * unit); if (label.fontSize != size) label.fontSize = size; SetVerticesDirty();
         }
         protected override void Draw()
         {
-            if (!Eye) return; float u = unit, w = 144 * u, h = 14 * u; edge = Mathf.Max(1, u); Vector2 o = Eye.WorldToScreenPoint(Head); o += new Vector2(Side * 38 * u - (Side < 0 ? w : 0), 6 * u); o.x = Mathf.Clamp(o.x, 12 * u, UnityEngine.Screen.width - w - 12 * u); o.x = Mathf.Round(o.x); o.y = Mathf.Round(o.y); Color F(Color c, float a) { c.a *= a; return c; }
+            if (!Eye) return; float u = unit, w = 92 * u, h = 8 * u; edge = Mathf.Max(1, u); Vector2 o = Eye.WorldToScreenPoint(Head); o += new Vector2(Side * 38 * u - (Side < 0 ? w : 0), 6 * u); o.x = Mathf.Clamp(o.x, 12 * u, UnityEngine.Screen.width - w - 12 * u); o.x = Mathf.Round(o.x); o.y = Mathf.Round(o.y); Color F(Color c, float a) { c.a *= a; return c; }
             if (Show > 0)
             {
-                float lo = Soft ? .5f : MatchSim.SweetLow, hi = Soft ? 1 : MatchSim.SweetHigh, c = Charge; bool good = c >= lo && c <= hi && !Over; Bar(o.x - 4 * u, o.x + w + 4 * u, o.y - 4 * u, o.y + h + 4 * u, F(Back, Show), F(Back, Show)); float X(float q) => o.x + w * q;
+                float lo = Soft ? .5f : MatchSim.SweetLow, hi = Soft ? 1 : MatchSim.SweetHigh, c = Charge; bool good = c >= lo && c <= hi; Bar(o.x - 3 * u, o.x + w + 3 * u, o.y - 3 * u, o.y + h + 3 * u, F(Back, Show), F(Back, Show)); float X(float q) => o.x + w * q;
                 Bar(X(lo), X(hi), o.y, o.y + h, F(new Color(Good.r, Good.g, Good.b, .34f), Show), F(new Color(Good.r, Good.g, Good.b, .34f), Show));
                 if (good) Bar(o.x, X(c), o.y, o.y + h, F(Color.Lerp(Good, Color.black, .25f), Show), F(Good, Show)); else { Bar(o.x, X(Mathf.Min(c, lo)), o.y, o.y + h, F(Weak, Show), F(Color.Lerp(Weak, Warm, Mathf.Min(c, lo) / lo), Show)); if (c > lo) Bar(X(lo), X(c), o.y, o.y + h, F(Much, Show), F(Much, Show)); }
-                for (int i = 1; i < 8; i++) Bar(X(i / 8f) - .75f * u, X(i / 8f) + .75f * u, o.y, o.y + h, F(new Color(0, 0, 0, .45f), Show), F(new Color(0, 0, 0, .45f), Show)); Bar(X(c) - 1.5f * u, X(c) + 1.5f * u, o.y - 3 * u, o.y + h + 3 * u, F(Color.white, Show), F(Color.white, Show));
             }
-            if (BreathShow > 0) { float y = o.y - 13 * u; Bar(o.x - 2 * u, o.x + w + 2 * u, y - 2 * u, y + 6 * u, F(Back, BreathShow), F(Back, BreathShow)); var c = Breath < .2f ? Much : new Color(.55f, .88f, 1f); Bar(o.x, o.x + w * Breath, y, y + 4 * u, F(c, BreathShow), F(c, BreathShow)); }
+            if (BreathShow > 0) { float y = o.y - 11 * u; Bar(o.x - 2 * u, o.x + w + 2 * u, y - 2 * u, y + 5 * u, F(Back, BreathShow), F(Back, BreathShow)); var c = Breath < .2f ? Much : new Color(.55f, .88f, 1f); Bar(o.x, o.x + w * Breath, y, y + 3 * u, F(c, BreathShow), F(c, BreathShow)); }
             label.rectTransform.anchoredPosition = new Vector2(Mathf.Round(o.x + w * .5f), Mathf.Round(o.y + h + 7 * u));
         }
     }

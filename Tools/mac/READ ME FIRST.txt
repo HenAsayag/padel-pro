@@ -5,8 +5,8 @@ PADEL PRO - MAC
 3. Open System Settings > Privacy & Security, scroll down, click Open Anyway next to "Padel Pro" and confirm with your Mac password.
 4. From then on it opens normally.
 
-Playing online: Windows, Mac, Android and the browser play together, and both sides need version 1.12. One player chooses Friends > Create a game and sends the code or the link. The other one chooses Friends > Join with a code, or opens the link in a browser.
-Three buttons: hit (A on the controller, Space on the keyboard), lob (Y or L) and smash (X or K). While you hold one, your player runs to the ball and the stick aims.
+Playing online: Windows, Mac, Android and the browser play together, and both sides need version 1.13. One player chooses Friends > Create a game and sends the code or the link. The other one chooses Friends > Join with a code, or opens the link in a browser.
+Three buttons: hit (A on the controller, Space on the keyboard), lob (Y or L) and smash (X or K). While you hold one, your player runs to the ball and the stick aims. A dot on the other side shows where your shot will land. It turns green when it is time to let go.
 Soft shot: hold R1 on the controller or F on the keyboard, move the target, let go.
 Special shots: get them on the Skills page with stars earned by playing, and learn the technique. They have no button: a plain hit becomes one when the ball and your aim fit, for example off your own wall when you aim backwards.
 If the Mac asks about the local network you can allow it. A match between two homes works without it.

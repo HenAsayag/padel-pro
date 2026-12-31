@@ -34,7 +34,7 @@ Shader "Padel/Lean"
                 half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor; t.rgb *= i.tint; half3 n = normalize(i.n), v = GetWorldSpaceNormalizeViewDir(i.ws); if (!front) n = -n; Light m = GetMainLight(TransformWorldToShadowCoord(i.ws)); half sh = m.shadowAttenuation, nl = saturate(dot(n, m.direction)), fr = Pow4(1 - saturate(dot(n, v))); half3 h = SafeNormalize(m.direction + v); half nh = saturate(dot(n, h));
                 if (_Glass > .5) { half f = .06 + .50 * fr; half3 c = SampleSH(reflect(-v, n)) * f + m.color * (pow(nh, 400) * 3 * sh) + i.amb * t.rgb * .3; half a = saturate(f + _BaseColor.a); return half4(lerp(unity_FogColor.rgb * a, c, saturate(ComputeFogIntensity(i.fog))), a); }
                 half shin = exp2(3 + _Gloss * 6); half3 sp = lerp(half3(.04, .04, .04), t.rgb, _Metal) * (_Gloss * pow(nh, shin) * (shin + 8) * .06), env = SampleSH(reflect(-v, n)) * lerp(.02 + .25 * fr, .55 + .45 * fr, _Metal) * lerp(half3(1, 1, 1), t.rgb, _Metal) * _Gloss;
-                half3 c = t.rgb * (1 - .7 * _Metal) * (m.color * nl * sh + i.amb) + sp * m.color * nl * sh + env; return half4(MixFog(c, i.fog), t.a);
+                half foot = i.ws.y < -.3 ? 1 : lerp(1, lerp(.50, 1, smoothstep(-.05, .85, i.ws.y)), 1 - abs(n.y)); half3 c = t.rgb * (1 - .7 * _Metal) * (m.color * nl * sh * lerp(1, foot, .5) + i.amb * foot) + sp * m.color * nl * sh + env; return half4(MixFog(c, i.fog), t.a);
             }
             ENDHLSL
         }

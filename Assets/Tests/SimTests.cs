@@ -175,7 +175,28 @@ public class SimTests
         Assert.Greater(balls, 20); return back / (float)balls;
     }
     /// <summary>The shot button also runs: who only presses, without a hand on the stick, still gets most balls back. Running early on top of that is worth a little more.</summary>
-    [TestCase(.85f)] [TestCase(.55f)] [TestCase(.4f)] public void APressRunsToTheBall(float forgive) { float both = Returns(true, forgive), press = Returns(false, forgive); Assert.Greater(both, .75f, $"both {both}"); Assert.Greater(press, .6f, $"press {press}"); Assert.Greater(both, press - .05f, $"{both} {press}"); }
+    [TestCase(.95f)] [TestCase(.72f)] [TestCase(.55f)] [TestCase(.4f)] public void APressRunsToTheBall(float forgive) { float both = Returns(true, forgive), press = Returns(false, forgive); Assert.Greater(both, .75f, $"both {both}"); Assert.Greater(press, .6f, $"press {press}"); Assert.Greater(both, press - .05f, $"{both} {press}"); }
+    /// <summary>Holding the button too long costs nothing on any level: the stroke comes by itself before the ball is gone.</summary>
+    [TestCase(.95f)] [TestCase(.72f)] [TestCase(.55f)] public void HoldingOnStillHits(float forgive)
+    {
+        int balls = 0, back = 0; for (int seed = 1; seed <= 5; seed++) { var m = new MatchSim(0, seed, true) { Difficulty = .5f, Forgive = forgive }; var p = m.Players[0]; bool his = false; m.OnHit += (h, s) => { if (h == p && his) { balls++; back++; } his = false; }; m.OnPoint += (t, r, g) => { if (his) balls++; his = false; };
+            for (int k = 0; k < 60 * 120 && m.Phase != Phase.MatchOver; k++) { float left = p.Plan.Valid ? p.Plan.Time - m.Time : 9; bool serve = m.Phase == Phase.PreServe && m.Server == p; if (m.Phase == Phase.Rally && m.HitTeam == 1 && p.Plan.Valid) his = true; m.Feed(0, new PlayerInput { Press = serve ? k % 60 == 0 : m.Phase == Phase.Rally && m.HitTeam == 1 && left < .9f && !p.Armed && p.Swing == Swing.None, Release = serve && k % 60 == 25 }); m.Tick(1 / 60f); } }
+        Assert.Greater(balls, 20); Assert.Greater(back / (float)balls, .6f, $"{back} of {balls}");
+    }
+    /// <summary>Letting go loaded and just before the ball arrives is better than letting go early: faster and nearer to the aim.</summary>
+    [Test] public void TheBestMomentIsWorthIt()
+    {
+        (float kmh, float off, int clean, int n) Play(bool late)
+        {
+            float kmh = 0, off = 0; int n = 0, clean = 0; for (int seed = 1; seed <= 8; seed++)
+            {
+                var m = new MatchSim(0, seed, true) { Difficulty = .3f, Forgive = .72f }; var p = m.Players[0]; bool down = false; float at = 0; m.OnHit += (h, s) => { if (h != p || m.RallyHits < 2 || s != Shot.Drive || Mathf.Abs(m.Landing.z) > 9.5f || m.Landing.z < 1) return; n++; if (p.Clean) clean++; kmh += m.LastKmh; off += Vector2.Distance(new Vector2(m.Landing.x, m.Landing.z), new Vector2(p.AimPoint.x, p.AimPoint.z)); };
+                for (int k = 0; k < 60 * 240 && m.Phase != Phase.MatchOver; k++) { float left = p.Plan.Valid ? p.Plan.Time - m.Time : 9; bool serve = m.Phase == Phase.PreServe && m.Server == p; var i = new PlayerInput { Steer = true, Aim = new Vector2(.3f, .3f) }; if (p.Plan.Valid) { var d = (p.Plan.Stand - p.Pos) * p.Forward; i.Move = Vector2.ClampMagnitude(new Vector2(d.x, d.z) * 2, 1); } if (!down && (serve || m.Phase == Phase.Rally && m.HitTeam == 1 && left < 1f && p.Swing == Swing.None && !p.Armed)) { i.Press = down = true; at = m.Time; } else if (down && (late && !serve ? left < .38f || left > 8 : m.Time - at > .31f)) { i.Release = true; down = false; } m.Feed(0, i); m.Tick(1 / 60f); }
+            }
+            return (kmh / n, off / n, clean, n);
+        }
+        var a = Play(true); var b = Play(false); Assert.Greater(a.clean, a.n * .6f, $"{a} {b}"); Assert.Greater(a.kmh, b.kmh, $"{a} {b}"); Assert.Less(a.off, b.off, $"{a} {b}");
+    }
     /// <summary>Without a button and without a stick nobody moves the person during a rally.</summary>
     [Test] public void WithoutAPressNobodyRuns()
     {

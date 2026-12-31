@@ -36,7 +36,7 @@ Shader "Padel/Prop"
             half4 _PadelRim, _PadelRimCol;
             half4 Frag(V i, bool front : SV_IsFrontFace) : SV_Target
             {
-                half3 n = normalize(i.n), v = GetWorldSpaceNormalizeViewDir(i.ws); if (!front) n = -n; half3 col = i.c.rgb * _Color.rgb; half gloss = _Gloss; float2 p = i.ws.xz; half up = step(.7, n.y);
+                half3 n = normalize(i.n), v = GetWorldSpaceNormalizeViewDir(i.ws); if (!front) n = -n; half3 col = i.c.rgb * _Color.rgb; half gloss = _Gloss; float2 p = i.ws.xz; half up = step(.7, n.y), foot = i.ws.y < -.3 ? 1 : lerp(1, lerp(.50, 1, smoothstep(-.05, .85, i.ws.y)), 1 - abs(n.y));      // no light gets into the corner between a thing and the floor
             #if defined(SHADER_API_MOBILE) || defined(SHADER_API_GLES3)
                 if (_Pattern > 3.5) { float m = N(p * .5) * .5 + N(p * 2.1) * .3 + N(p * 9) * .2; col *= .82 + .36 * m; gloss *= .4 + m; }
                 else if (_Pattern > 2.5) { float m = N(p * .35) * .5 + N(p * 1.7) * .3 + N(p * 40) * .25; col *= .82 + .34 * m; n = normalize(n + float3(N(p * 5) - .5, 0, N(p * 5 + 9) - .5) * .35); }
@@ -72,12 +72,12 @@ Shader "Padel/Prop"
                 }
             #endif
             #if defined(SHADER_API_MOBILE) || defined(SHADER_API_GLES3)
-                Light ml = GetMainLight(TransformWorldToShadowCoord(i.ws)); half at = ml.shadowAttenuation * saturate(dot(n, ml.direction)), sn = exp2(3 + gloss * 7); half3 cc = col * (ml.color * at + _PadelRimCol.rgb * saturate(dot(n, _PadelRim.xyz)) + i.sh) + ml.color * (at * gloss * gloss * pow(saturate(dot(n, SafeNormalize(ml.direction + v))), sn) * (sn + 8) * .02);
+                Light ml = GetMainLight(TransformWorldToShadowCoord(i.ws)); half at = ml.shadowAttenuation * saturate(dot(n, ml.direction)), sn = exp2(3 + gloss * 7); half3 cc = col * (ml.color * at * lerp(1, foot, .5) + (_PadelRimCol.rgb * saturate(dot(n, _PadelRim.xyz)) + i.sh) * foot) + ml.color * (at * gloss * gloss * pow(saturate(dot(n, SafeNormalize(ml.direction + v))), sn) * (sn + 8) * .02);
                 cc += i.sh * ((.03 + .5 * Pow4(1 - saturate(dot(n, v)))) * gloss); return half4(MixFog(cc, i.fog) + i.c.rgb * (1 - i.c.a) * _Glow, 1);
             #else
                 float2 suv = GetNormalizedScreenSpaceUV(i.cs); AmbientOcclusionFactor so = GetScreenSpaceAmbientOcclusion(suv); half shin = exp2(3 + gloss * 7); half3 c = 0; Light m = GetMainLight(TransformWorldToShadowCoord(i.ws));
                 #define LIT(l, at) { half3 lc = l.color * (at); c += col * lc * saturate(dot(n, l.direction)); half3 h = SafeNormalize(l.direction + v); c += lc * gloss * gloss * pow(saturate(dot(n, h)), shin) * (shin + 8) * .02 * saturate(dot(n, l.direction)); }
-                LIT(m, m.shadowAttenuation * so.directAmbientOcclusion)
+                LIT(m, m.shadowAttenuation * so.directAmbientOcclusion * lerp(1, foot, .35))
             #if defined(_ADDITIONAL_LIGHTS)
                 InputData inputData = (InputData)0; inputData.positionWS = i.ws; inputData.normalizedScreenSpaceUV = suv; uint count = GetAdditionalLightsCount();
                 #if USE_CLUSTER_LIGHT_LOOP
@@ -87,7 +87,7 @@ Shader "Padel/Prop"
                     Light l = GetAdditionalLight(lightIndex, i.ws, half4(1, 1, 1, 1)); LIT(l, l.distanceAttenuation)
                 LIGHT_LOOP_END
             #endif
-                c += SampleSH(n) * col * so.indirectAmbientOcclusion; half f = (.03 + .5 * Pow4(1 - saturate(dot(n, v)))) * gloss; if (gloss > .05) c += GlossyEnvironmentReflection(reflect(-v, n), i.ws, 1 - gloss * .85, 1, suv, true) * f;
+                c += SampleSH(n) * col * so.indirectAmbientOcclusion * lerp(1, foot, .7); half f = (.03 + .5 * Pow4(1 - saturate(dot(n, v)))) * gloss; if (gloss > .05) c += GlossyEnvironmentReflection(reflect(-v, n), i.ws, 1 - gloss * .85, 1, suv, true) * f;
                 c = MixFog(c, i.fog); c += i.c.rgb * (1 - i.c.a) * _Glow; return half4(c, 1);
             #endif
             }
